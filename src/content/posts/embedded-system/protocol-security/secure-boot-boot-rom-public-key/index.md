@@ -78,7 +78,7 @@ b rejected
 
 ## 연재 목록
 
-- 01. Boot ROM이 처음 믿는 공개키 (현재 글)
+- **01. Boot ROM이 처음 믿는 공개키** (현재 글)
 - [02. TF-A의 BL2가 FIP에서 읽는 것들](/posts/embedded-system/protocol-security/secure-boot-tf-a-fip-images/)
 - [03. Linux에서 OP-TEE로 넘어가는 호출 한 번](/posts/embedded-system/protocol-security/secure-boot-trustzone-optee-call/)
 - [04. Yocto에서 만든 TA가 최종 rootfs에 들어가기까지](/posts/embedded-system/protocol-security/secure-boot-yocto-optee-rootfs/)
