@@ -74,6 +74,6 @@ wrong recipient
 
 [이전 글 · 카메라마다 다른 TLS 개인키와 인증서](/posts/embedded-system/protocol-security/secure-boot-device-tls-keys/)
 
-[연재 목록](/posts/embedded-system/protocol-security/secure-boot-boot-rom-public-key/#연재-목록)
+<a href="/posts/embedded-system/protocol-security/secure-boot-boot-rom-public-key/#연재-목록" data-no-swup>연재 목록</a>
 
 [다음 글 · U-Boot FIT에 커널과 DTB를 한 쌍으로 서명하기](/posts/embedded-system/protocol-security/secure-boot-u-boot-fit-configuration/)

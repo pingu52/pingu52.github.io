@@ -71,6 +71,6 @@ for limits in [(1, 8), (2, 8), (2, 9)]:
 
 [이전 글 · OTP 잠금 전후의 출하 검사표](/posts/embedded-system/protocol-security/secure-boot-otp-production-checks/)
 
-[연재 목록](/posts/embedded-system/protocol-security/secure-boot-boot-rom-public-key/#연재-목록)
+<a href="/posts/embedded-system/protocol-security/secure-boot-boot-rom-public-key/#연재-목록" data-no-swup>연재 목록</a>
 
 [다음 글 · eMMC 복구 시험에서 발견한 예전 접속 기록](/posts/embedded-system/protocol-security/secure-boot-rma-recovery/)

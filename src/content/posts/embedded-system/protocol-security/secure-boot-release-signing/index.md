@@ -68,6 +68,6 @@ wc -c approved.txt packaged.txt
 
 [이전 글 · 개발 보드에서 통과한 펌웨어를 출하 보드에 올릴 때](/posts/embedded-system/protocol-security/secure-boot-dev-production-keys/)
 
-[연재 목록](/posts/embedded-system/protocol-security/secure-boot-boot-rom-public-key/#연재-목록)
+<a href="/posts/embedded-system/protocol-security/secure-boot-boot-rom-public-key/#연재-목록" data-no-swup>연재 목록</a>
 
 [다음 글 · 첫 부팅 도중 전원이 끊긴 장치의 키 등록](/posts/embedded-system/protocol-security/secure-boot-first-boot-enrollment/)

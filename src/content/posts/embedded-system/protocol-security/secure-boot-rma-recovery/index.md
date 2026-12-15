@@ -65,4 +65,4 @@ lang: "ko"
 
 [이전 글 · 서명키를 폐기하기 전에 남겨 둘 부팅 경로](/posts/embedded-system/protocol-security/secure-boot-signing-key-revocation/)
 
-[연재 목록](/posts/embedded-system/protocol-security/secure-boot-boot-rom-public-key/#연재-목록)
+<a href="/posts/embedded-system/protocol-security/secure-boot-boot-rom-public-key/#연재-목록" data-no-swup>연재 목록</a>
