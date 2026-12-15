@@ -125,6 +125,6 @@ fi
 
 [이전 글 · 펌웨어 한 벌에 서명키와 암호화 키가 함께 쓰이는 이유](/posts/embedded-system/protocol-security/secure-boot-firmware-envelope/)
 
-[연재 목록](/posts/embedded-system/protocol-security/secure-boot-boot-rom-public-key/#연재-목록)
+<a href="/posts/embedded-system/protocol-security/secure-boot-boot-rom-public-key/#연재-목록" data-no-swup>연재 목록</a>
 
 [다음 글 · SquashFS의 한 블록을 바꿔 본 dm-verity 실험](/posts/embedded-system/protocol-security/secure-boot-dm-verity-squashfs/)
