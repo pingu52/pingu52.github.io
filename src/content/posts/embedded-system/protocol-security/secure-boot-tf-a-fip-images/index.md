@@ -71,6 +71,6 @@ TF-A의 [TBBR 인증 체인](https://tf-a.docs.trustedfirmware.org/en/latest/des
 
 [이전 글 · Boot ROM이 처음 믿는 공개키](/posts/embedded-system/protocol-security/secure-boot-boot-rom-public-key/)
 
-[연재 목록](/posts/embedded-system/protocol-security/secure-boot-boot-rom-public-key/#연재-목록)
+<a href="/posts/embedded-system/protocol-security/secure-boot-boot-rom-public-key/#연재-목록" data-no-swup>연재 목록</a>
 
 [다음 글 · Linux에서 OP-TEE로 넘어가는 호출 한 번](/posts/embedded-system/protocol-security/secure-boot-trustzone-optee-call/)

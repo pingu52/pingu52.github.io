@@ -77,6 +77,6 @@ QA에 파일을 보낼 때는 커밋 ID에 더해 시료가 허용하는 키의 
 
 [이전 글 · SquashFS의 한 블록을 바꿔 본 dm-verity 실험](/posts/embedded-system/protocol-security/secure-boot-dm-verity-squashfs/)
 
-[연재 목록](/posts/embedded-system/protocol-security/secure-boot-boot-rom-public-key/#연재-목록)
+<a href="/posts/embedded-system/protocol-security/secure-boot-boot-rom-public-key/#연재-목록" data-no-swup>연재 목록</a>
 
 [다음 글 · 출하 펌웨어를 빌드하는 사람에게 필요한 권한](/posts/embedded-system/protocol-security/secure-boot-release-signing/)

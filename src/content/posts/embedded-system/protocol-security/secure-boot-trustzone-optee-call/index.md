@@ -58,6 +58,6 @@ OP-TEE가 요청받은 TA를 Linux 파일시스템에서 읽어야 한다면 도
 
 [이전 글 · TF-A의 BL2가 FIP에서 읽는 것들](/posts/embedded-system/protocol-security/secure-boot-tf-a-fip-images/)
 
-[연재 목록](/posts/embedded-system/protocol-security/secure-boot-boot-rom-public-key/#연재-목록)
+<a href="/posts/embedded-system/protocol-security/secure-boot-boot-rom-public-key/#연재-목록" data-no-swup>연재 목록</a>
 
 [다음 글 · Yocto에서 만든 TA가 최종 rootfs에 들어가기까지](/posts/embedded-system/protocol-security/secure-boot-yocto-optee-rootfs/)
