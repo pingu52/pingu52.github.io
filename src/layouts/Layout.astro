@@ -172,25 +172,29 @@ const bannerOffset =
 	if (!window.__umamiTrackBound) {
 	  window.__umamiTrackBound = true;
   
-	  const trackWhenReady = (attempt = 0) => {
+	  // auto-track이 꺼져 있으면 umami는 주소 변경을 따라가지 않으므로 페이지 정보를 직접 전달
+	  const trackWhenReady = (page, attempt = 0) => {
 		if (window.umami && typeof window.umami.track === "function") {
-		  window.umami.track();
+		  window.umami.track((props) => ({ ...props, ...page }));
 		  return;
 		}
-		if (attempt < 50) setTimeout(() => trackWhenReady(attempt + 1), 100);
+		if (attempt < 50) setTimeout(() => trackWhenReady(page, attempt + 1), 100);
 	  };
+	  const currentPage = () => ({ url: location.href, title: document.title });
   
 	  // 최초 로드 1회
 	  if (document.readyState === "complete") {
-		trackWhenReady();
+		trackWhenReady(currentPage());
 	  } else {
-		window.addEventListener("load", () => trackWhenReady(), { once: true });
+		window.addEventListener("load", () => trackWhenReady(currentPage()), { once: true });
 	  }
   
 	  // Swup 전환 1회/페이지
 	  const bindSwup = () => {
 		if (!window.swup?.hooks) return;
-		window.swup.hooks.on("page:view", () => trackWhenReady());
+		window.swup.hooks.on("page:view", (visit) =>
+		  trackWhenReady({ ...currentPage(), referrer: visit.from.url }),
+		);
 	  };
   
 	  if (window.swup?.hooks) {
