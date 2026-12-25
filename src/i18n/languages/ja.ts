@@ -52,4 +52,8 @@ export const ja: Translation = {
 		"JavaScript is required for archive filtering and legacy redirects. Use the sidebar Tags/Categories or open the canonical /tag/... or /category/... URLs.",
 	[Key.archiveDescription]:
 		"Browse all posts by publication date. Use tags/categories for filtered feeds.",
+
+	[Key.notFound]: "ページが見つかりません",
+	[Key.notFoundDescription]:
+		"ページが移動または削除されました。ホームかアーカイブから記事を探してください。",
 };

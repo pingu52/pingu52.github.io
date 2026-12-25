@@ -4,6 +4,7 @@ import { onMount } from "svelte";
 import I18nKey from "../i18n/i18nKey";
 import { i18n } from "../i18n/translation";
 import type { PostForList } from "../utils/content-utils";
+import { formatDateToYYYYMMDD } from "../utils/date-utils";
 import {
 	getCategoryUrl,
 	getPostUrlBySlug,
@@ -26,10 +27,9 @@ interface Group {
 
 let groups: Group[] = [];
 
+// Same UTC date as the post page (PostMeta), without the year.
 function formatDate(date: Date) {
-	const month = (date.getMonth() + 1).toString().padStart(2, "0");
-	const day = date.getDate().toString().padStart(2, "0");
-	return `${month}-${day}`;
+	return formatDateToYYYYMMDD(date).substring(5);
 }
 
 function formatTag(tagList: string[]) {
@@ -79,7 +79,7 @@ onMount(async () => {
 
 	const grouped = filteredPosts.reduce(
 		(acc, post) => {
-			const year = post.data.published.getFullYear();
+			const year = post.data.published.getUTCFullYear();
 			if (!acc[year]) {
 				acc[year] = [];
 			}
