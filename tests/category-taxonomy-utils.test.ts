@@ -9,6 +9,7 @@ import {
 	findNodeBySlugPath,
 	getAncestorsForSlugPath,
 	parseCategoryLabelPath,
+	pruneEmptyCategories,
 	resolvePostCategorySlugPath,
 	resolveSlugPathFromCategoryPath,
 	resolveSlugPathFromLabelPath,
@@ -141,5 +142,21 @@ describe("category-taxonomy-utils", () => {
 			{ label: "B", slug: "b", children: [{ label: "Leaf", slug: "leaf-2" }] },
 		];
 		assert.throws(() => buildLeafLabelMap(dup, MAX_CATEGORY_DEPTH));
+	});
+
+	it("prunes categories without posts", () => {
+		const totals = aggregateCounts(
+			new Map([["embedded-system/bsp-build-system", 2]]),
+			taxonomyNodes,
+		);
+		assert.deepStrictEqual(pruneEmptyCategories(taxonomyNodes, totals), [
+			{
+				label: "Embedded System",
+				slug: "embedded-system",
+				children: [
+					{ label: "BSP & Build", slug: "bsp-build-system", children: undefined },
+				],
+			},
+		]);
 	});
 });

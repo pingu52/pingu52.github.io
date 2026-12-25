@@ -28,3 +28,28 @@ describe("content-utils getCategoryList", () => {
 		);
 	});
 });
+
+describe("content-utils getTagList", () => {
+	it("uses the same label for case variants in the sidebar, posts and tag pages", async () => {
+		(globalThis as any).__TEST_POSTS__ = [
+			createPostEntry({ slug: "one", tags: ["Rootfs"] }),
+			createPostEntry({ slug: "two", tags: ["RootFS", "Yocto"] }),
+		];
+		const { getSortedPosts, getTagList } = await import("@utils/content-utils");
+		const { collectTags } = await import("@utils/taxonomy-utils");
+		const tags = await getTagList();
+		const posts = await getSortedPosts();
+
+		delete (globalThis as any).__TEST_POSTS__;
+
+		assert.deepStrictEqual(tags, [
+			{ name: "Rootfs", count: 2 },
+			{ name: "Yocto", count: 1 },
+		]);
+		assert.deepStrictEqual(posts.map((p) => p.data.tags), [
+			["Rootfs"],
+			["Rootfs", "Yocto"],
+		]);
+		assert.deepStrictEqual(collectTags(posts), ["Rootfs", "Yocto"]);
+	});
+});

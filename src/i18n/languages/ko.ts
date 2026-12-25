@@ -52,4 +52,8 @@ export const ko: Translation = {
 		"아카이브 필터 및 구형 링크 리다이렉트는 JavaScript가 필요합니다. 사이드바의 태그/카테고리를 이용하거나 /tag/... 또는 /category/... 주소로 이동해주세요.",
 	[Key.archiveDescription]:
 		"게시일 기준으로 전체 글을 모아봅니다. 필터된 피드는 태그/카테고리를 이용하세요.",
+
+	[Key.notFound]: "페이지를 찾을 수 없습니다",
+	[Key.notFoundDescription]:
+		"주소가 바뀌었거나 삭제된 페이지입니다. 홈이나 아카이브에서 글을 찾아보세요.",
 };

@@ -7,6 +7,7 @@ import {
 	buildLeafLabelMap,
 	flattenSlugPathsWithPrefixes,
 	MAX_CATEGORY_DEPTH,
+	pruneEmptyCategories,
 	pruneTaxonomyToDepth,
 	resolvePostCategorySlugPath,
 } from "@/utils/category-taxonomy-utils";
@@ -42,9 +43,9 @@ const activeSlugPath = (() => {
 	return parts.slice(0, MAX_CATEGORY_DEPTH);
 })();
 
-const topLevel = taxonomyData;
+const topLevel = pruneEmptyCategories(taxonomyData, aggregateCountMap);
 
-const allPaths = flattenSlugPathsWithPrefixes(taxonomyData);
+const allPaths = flattenSlugPathsWithPrefixes(topLevel);
 const totalNodes = allPaths.length;
 const COLLAPSED_HEIGHT = "7.5rem";
 const COLLAPSE_THRESHOLD = 5;
