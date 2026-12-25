@@ -1,8 +1,4 @@
 ---
-import "@fontsource/roboto/400.css";
-import "@fontsource/roboto/500.css";
-import "@fontsource/roboto/700.css";
-
 // Global styles
 // Tailwind v4 entrypoint (includes Tailwind + our project CSS that uses @apply)
 import "../styles/main.css";
@@ -322,35 +318,34 @@ const bannerOffset =
 }}>
 @import "tailwindcss" reference;
 @layer components {
-	.enable-banner.is-home #banner-wrapper {
-		height: var(--banner-height-home);
-		transform: translateY(var(--banner-height-extend));
-	}
 	.enable-banner #banner-wrapper {
 		height: var(--banner-height-home);
 	}
 
-	.enable-banner.is-home #banner {
-		height: var(--banner-height-home);
-		transform: translateY(0);
-	}
 	.enable-banner #banner {
 		height: var(--banner-height-home);
 		transform: translateY(var(--bannerOffset));
-	}
-	.enable-banner.is-home #main-grid {
-		transform: translateY(var(--banner-height-extend));
 	}
 	.enable-banner #top-row {
 		height: calc(var(--banner-height-home) - 4.5rem);
 		transition: all 300ms;
 	}
-	.enable-banner.is-home #sidebar-sticky {
-		top: calc(1rem - var(--banner-height-extend));
-	}
 	.navbar-hidden {
 		opacity: 0;
 		transform: translateY(-4rem);
+	}
+}
+/* Tailwind v4 no longer generates `lg:` variants of plain CSS classes, and utilities (e.g. `top-4`) win over the components layer */
+@media (min-width: 1024px) {
+	.enable-banner.lg\:is-home #banner-wrapper,
+	.enable-banner.lg\:is-home #main-grid {
+		transform: translateY(var(--banner-height-extend));
+	}
+	.enable-banner.lg\:is-home #banner {
+		transform: translateY(0);
+	}
+	.enable-banner.lg\:is-home #sidebar-sticky {
+		top: calc(1rem - var(--banner-height-extend));
 	}
 }
 </style>
@@ -371,7 +366,6 @@ import {
 	BANNER_HEIGHT_EXTEND,
 	MAIN_PANEL_OVERLAPS_BANNER_HEIGHT
 } from "../constants/constants";
-import { siteConfig } from '../config';
 
 /* Preload fonts */
 // (async function() {
@@ -512,24 +506,11 @@ function initCustomScrollbar() {
 	});
 }
 
-function showBanner() {
-	if (!siteConfig.banner.enable) return;
-
-	const banner = document.getElementById('banner');
-	if (!banner) {
-		console.error('Banner element not found');
-		return;
-	}
-
-	banner.classList.remove('opacity-0', 'scale-105');
-}
-
 function init() {
 	// disableAnimation()()		// TODO
 	loadTheme();
 	loadHue();
 	initCustomScrollbar();
-	showBanner();
 }
 
 /* Load settings when entering the site */

@@ -10,6 +10,14 @@
 @import "./expressive-code.css";
 @import "./markdown.css";
 
+@layer base {
+    /* 한국어는 음절이 아니라 어절 단위로 줄바꿈하고, 긴 URL은 넘치지 않게 끊는다 */
+    body {
+        word-break: keep-all;
+        overflow-wrap: break-word;
+    }
+}
+
 @layer components {
     /* 1. 다른 클래스에서 참조하는 애니메이션을 최상단으로 이동 */
     .expand-animation {

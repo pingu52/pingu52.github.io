@@ -78,21 +78,22 @@
       all: initial;
   
       /* `btn-regular-dark`(커스텀 클래스) 제거: 변수 기반으로 직접 지정 */
-      background: var(--btn-regular-bg);
-      color: var(--btn-content);
+      /* 코드 블록 배경은 라이트/다크 모두 어두우므로 버튼도 항상 어두운 톤 + 흰 아이콘 */
+      background: oklch(0.45 0.01 var(--hue));
   
       @apply opacity-0 shadow-lg shadow-black/50 absolute active:scale-90 h-8 w-8 top-3 right-3 text-sm rounded-lg transition-all ease-in-out z-20 cursor-pointer;
     }
   
     .copy-btn:hover {
-      background: var(--btn-regular-bg-hover);
+      background: oklch(0.5 0.01 var(--hue));
     }
   
     .copy-btn:active {
-      background: var(--btn-regular-bg-active);
+      background: oklch(0.55 0.01 var(--hue));
     }
   
-    .frame:hover .copy-btn {
+    .frame:hover .copy-btn,
+    .copy-btn:focus-visible {
       opacity: 1;
     }
   
