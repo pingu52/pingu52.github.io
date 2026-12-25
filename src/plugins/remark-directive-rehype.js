@@ -2,8 +2,16 @@ import { h } from "hastscript";
 import { visit } from "unist-util-visit";
 
 export function parseDirectiveNode() {
-	return (tree, { _data }) => {
-		visit(tree, (node) => {
+	return (tree, file) => {
+		visit(tree, (node, index, parent) => {
+			// ":spoiler[...]" is the only text directive in use. Anything else is
+			// ordinary text such as "1:1", so put the source back.
+			if (node.type === "textDirective" && node.name !== "spoiler") {
+				const { start, end } = node.position;
+				const value = String(file).slice(start.offset, end.offset);
+				parent.children[index] = { type: "text", value };
+				return;
+			}
 			if (
 				node.type === "containerDirective" ||
 				node.type === "leafDirective" ||

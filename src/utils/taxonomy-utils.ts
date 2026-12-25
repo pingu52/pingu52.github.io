@@ -11,7 +11,7 @@ export const UNCATEGORIZED_SLUG = "uncategorized" as const;
 type PostEntry = CollectionEntry<"posts">;
 
 const sortCi = (a: string, b: string) =>
-	a.toLowerCase().localeCompare(b.toLowerCase());
+	a.toLowerCase().localeCompare(b.toLowerCase(), "en");
 
 /**
  * Normalize a taxonomy label (tag/category) for display and for stable URL encoding.
@@ -95,6 +95,24 @@ export function collectTags(posts: PostEntry[]): string[] {
 	}
 
 	return Array.from(map.values()).sort(sortCi);
+}
+
+/**
+ * Rewrite every tag to the label that collectTags picks for its group, so that
+ * a case variant ("Rootfs" / "RootFS") links to the page that is generated.
+ */
+export function unifyTagLabels(posts: PostEntry[]): PostEntry[] {
+	const labels = new Map(collectTags(posts).map((t) => [taxonomyKey(t), t]));
+
+	return posts.map((post) => ({
+		...post,
+		data: {
+			...post.data,
+			tags: normalizeTags(post.data.tags).map(
+				(t) => labels.get(taxonomyKey(t)) ?? t,
+			),
+		},
+	}));
 }
 
 type TaxonomyProps = { taxonomyTitle: string; taxonomyKey: string };

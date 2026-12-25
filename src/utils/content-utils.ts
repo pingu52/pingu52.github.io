@@ -11,7 +11,11 @@ import {
 	sortPostsByPublishedDesc,
 } from "@utils/post-utils";
 import { trimOrEmpty } from "@utils/string-utils";
-import { normalizeTaxonomyLabel, taxonomyKey } from "@utils/taxonomy-utils";
+import {
+	normalizeTaxonomyLabel,
+	taxonomyKey,
+	unifyTagLabels,
+} from "@utils/taxonomy-utils";
 import { getCategoryUrl } from "@utils/url-utils.ts";
 
 // Retrieve posts and sort them by publication date (DESC)
@@ -22,7 +26,7 @@ async function getRawSortedPosts(): Promise<PostEntry[]> {
 
 export async function getSortedPosts(): Promise<PostEntry[]> {
 	const sorted = await getRawSortedPosts();
-	return attachPrevNext(sorted);
+	return attachPrevNext(unifyTagLabels(sorted));
 }
 
 export type PostForList = {
@@ -44,7 +48,7 @@ export type Tag = {
 };
 
 export async function getTagList(): Promise<Tag[]> {
-	const allBlogPosts = await getAllPosts();
+	const allBlogPosts = await getSortedPosts();
 
 	// Group tags case-insensitively and with collapsed whitespace so that
 	// sidebar tags match the same normalization used by static path generation.
@@ -68,7 +72,7 @@ export async function getTagList(): Promise<Tag[]> {
 			.sort(
 				(a, b) =>
 					b.count - a.count ||
-					a.label.toLowerCase().localeCompare(b.label.toLowerCase()),
+					a.label.toLowerCase().localeCompare(b.label.toLowerCase(), "en"),
 			)
 			.map((t) => ({ name: t.label, count: t.count }))
 	);
@@ -92,7 +96,7 @@ export async function getCategoryList(): Promise<Category[]> {
 	});
 
 	const sortedNames = Array.from(counts.keys()).sort((a, b) =>
-		a.toLowerCase().localeCompare(b.toLowerCase()),
+		a.toLowerCase().localeCompare(b.toLowerCase(), "en"),
 	);
 
 	return sortedNames.map((name) => ({

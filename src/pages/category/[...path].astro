@@ -13,6 +13,7 @@ import {
 	findNodeBySlugPath,
 	flattenSlugPathsWithPrefixes,
 	getChildrenBySlugPath,
+	pruneEmptyCategories,
 	pruneTaxonomyToDepth,
 	resolvePostCategorySlugPath,
 } from "@utils/category-taxonomy-utils";
@@ -55,7 +56,11 @@ export const getStaticPaths = (async () => {
 	});
 
 	const slugPathSet = new Set<string>();
-	for (const path of flattenSlugPathsWithPrefixes(taxonomyData)) {
+	const nonEmptyTaxonomy = pruneEmptyCategories(
+		taxonomyData,
+		aggregateCounts(leafCounts, taxonomyData),
+	);
+	for (const path of flattenSlugPathsWithPrefixes(nonEmptyTaxonomy)) {
 		slugPathSet.add(path.join("/"));
 	}
 	allPosts.forEach((post) => {
@@ -92,7 +97,6 @@ const { slugPath, pageNumber } = resolveSlugPathFromParams(Astro.params.path);
 const taxonomyData = pruneTaxonomyToDepth(taxonomy as CategoryNode[]);
 const leafLabelMap = buildLeafLabelMap(taxonomyData);
 const nodeMatch = findNodeBySlugPath(slugPath, taxonomyData);
-const children = getChildrenBySlugPath(slugPath, taxonomyData);
 const isLeaf = !nodeMatch?.node?.children?.length;
 const labelPath =
 	nodeMatch?.labelPath ??
@@ -111,6 +115,10 @@ allPosts.forEach((post) => {
 	leafCounts.set(key, (leafCounts.get(key) ?? 0) + 1);
 });
 const aggregateCountMap = aggregateCounts(leafCounts, taxonomyData);
+const children = getChildrenBySlugPath(
+	slugPath,
+	pruneEmptyCategories(taxonomyData, aggregateCountMap),
+);
 const currentKey = slugPath.join("/");
 const totalForLeaf = leafCounts.get(currentKey) ?? 0;
 const displayCount = isLeaf

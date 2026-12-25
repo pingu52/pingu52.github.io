@@ -275,3 +275,18 @@ export function aggregateCounts(
 
 	return totals;
 }
+
+/** Drop nodes without posts. `totals` comes from aggregateCounts. */
+export function pruneEmptyCategories(
+	taxonomy: CategoryNode[],
+	totals: Map<string, number>,
+	prefix: string[] = [],
+): CategoryNode[] {
+	return taxonomy.flatMap((node) => {
+		const slugPath = [...prefix, node.slug];
+		if (!totals.get(slugPath.join("/"))) return [];
+		const children =
+			node.children && pruneEmptyCategories(node.children, totals, slugPath);
+		return [{ ...node, children }];
+	});
+}

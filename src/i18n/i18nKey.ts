@@ -48,6 +48,9 @@ enum I18nKey {
 	taxonomySummaryPage = "taxonomySummaryPage",
 	archiveNoJsNotice = "archiveNoJsNotice",
 	archiveDescription = "archiveDescription",
+
+	notFound = "notFound",
+	notFoundDescription = "notFoundDescription",
 }
 
 export default I18nKey;

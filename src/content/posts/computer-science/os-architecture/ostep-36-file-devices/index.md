@@ -35,6 +35,8 @@ CPU와 메인 메모리는 보통 매우 빠른 **메모리 버스(memory bus)**
 
 ![Figure 36.1 System Architecture](./images/36_1.png)
 
+![Figure 36.2 Modern System Architecture](./images/36_2.png)
+
 ---
 
 ## 2. 표준 장치와 인터페이스 (Canonical Device)
@@ -54,7 +56,7 @@ CPU와 메인 메모리는 보통 매우 빠른 **메모리 버스(memory bus)**
 
 OS는 이 레지스터를 읽고 쓰는 것만으로 장치를 제어할 수 있고 장치 내부의 복잡함은 장치가 알아서 처리합니다.
 
-![Figure 36.2 A Canonical Device](./images/36_2.png)
+![Figure 36.3 A Canonical Device](./images/36_3.png)
 
 ---
 
@@ -180,7 +182,7 @@ OS는 장치 종류가 달라도 공통 인터페이스로 다루고 싶어 합�
 - 장치 드라이버: 실제 장치 프로토콜(레지스터 조작) 수행
 - 하드웨어 장치
 
-![Figure 36.3 A Storage Stack](./images/36_3.png)
+![Figure 36.4 The File System Stack](./images/36_4.png)
 
 ### 7.2 드라이버의 현실적인 어려움
 
@@ -204,8 +206,6 @@ OS는 장치 종류가 달라도 공통 인터페이스로 다루고 싶어 합�
 ### 8.1 IDE 인터페이스 개요
 
 IDE는 비교적 단순한 레지스터 기반 인터페이스를 갖습니다.
-
-![Figure 36.4 The IDE Interface](./images/36_4.png)
 
 ### 8.2 요청 처리 흐름
 

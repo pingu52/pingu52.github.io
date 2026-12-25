@@ -14,6 +14,9 @@ let pagefindLoaded = false;
 let initialized = false;
 let mobilePanelOpen = false;
 let lastFocus: HTMLElement | null = null;
+let searchedKeyword = ""; // keyword that `result` belongs to
+let latestSearch = 0;
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
 const fakeResult: SearchResult[] = [
 	{
@@ -98,10 +101,43 @@ const setPanelVisibility = (show: boolean, isDesktop: boolean): void => {
 	}
 };
 
+// Drop the pending and in-flight searches so they cannot reopen the panel.
+const cancelSearch = (): void => {
+	clearTimeout(searchTimer);
+	latestSearch++;
+	isSearching = false;
+};
+
+const closePanel = (): void => {
+	cancelSearch();
+	if (mobilePanelOpen) {
+		setMobilePanelOpen(false);
+	} else {
+		setPanelVisibility(false, true);
+	}
+};
+
+const onResultClick = (e: MouseEvent): void => {
+	if (e.metaKey || e.ctrlKey || e.shiftKey) return; // opens in a new tab/window
+	closePanel();
+};
+
+const queueSearch = (keyword: string, isDesktop: boolean): void => {
+	cancelSearch();
+	searchTimer = setTimeout(
+		() => search(keyword, isDesktop),
+		keyword.trim() ? 200 : 0,
+	);
+};
+
 const search = async (keyword: string, isDesktop: boolean): Promise<void> => {
-	if (!keyword) {
+	cancelSearch();
+	const current = latestSearch;
+
+	if (!keyword.trim()) {
 		setPanelVisibility(false, isDesktop);
 		result = [];
+		searchedKeyword = "";
 		return;
 	}
 
@@ -126,14 +162,18 @@ const search = async (keyword: string, isDesktop: boolean): Promise<void> => {
 			console.error("Pagefind is not available in production environment.");
 		}
 
+		if (current !== latestSearch) return; // a newer search has started
 		result = searchResults;
-		setPanelVisibility(result.length > 0, isDesktop);
+		searchedKeyword = keyword;
+		setPanelVisibility(true, isDesktop);
 	} catch (error) {
 		console.error("Search error:", error);
+		if (current !== latestSearch) return;
 		result = [];
+		searchedKeyword = "";
 		setPanelVisibility(false, isDesktop);
 	} finally {
-		isSearching = false;
+		if (current === latestSearch) isSearching = false;
 	}
 };
 
@@ -145,12 +185,20 @@ onMount(() => {
 	}
 
 	const onDocumentKeydown = (e: KeyboardEvent) => {
-		if (!mobilePanelOpen) return;
-		if (e.key === "Escape") {
+		if (e.key === "Escape") cancelSearch();
+		if (
+			e.key === "Escape" &&
+			panel &&
+			!panel.classList.contains("float-panel-closed")
+		) {
 			e.preventDefault();
-			setMobilePanelOpen(false);
+			if (!mobilePanelOpen && panel.contains(document.activeElement)) {
+				document.getElementById("search-input-desktop")?.focus();
+			}
+			closePanel();
 			return;
 		}
+		if (!mobilePanelOpen) return;
 		if (e.key === "Tab" && panel) {
 			const focusables = getFocusableElements(panel);
 			if (focusables.length === 0) return;
@@ -220,18 +268,6 @@ onMount(() => {
 		document.removeEventListener("pointerdown", onDocumentPointerDown, true);
 	};
 });
-
-$: if (initialized && keywordDesktop) {
-	(async () => {
-		await search(keywordDesktop, true);
-	})();
-}
-
-$: if (initialized && keywordMobile) {
-	(async () => {
-		await search(keywordMobile, false);
-	})();
-}
 </script>
 
 <!-- search bar for desktop view -->
@@ -240,7 +276,7 @@ $: if (initialized && keywordMobile) {
       dark:bg-white/5 dark:hover:bg-white/10 dark:focus-within:bg-white/10
 ">
     <Icon icon="material-symbols:search" class="absolute text-[1.25rem] pointer-events-none ml-3 transition my-auto text-black/30 dark:text-white/30"></Icon>
-    <input placeholder="{i18n(I18nKey.search)}" bind:value={keywordDesktop} on:focus={() => search(keywordDesktop, true)}
+    <input id="search-input-desktop" placeholder="{i18n(I18nKey.search)}" bind:value={keywordDesktop} on:input={() => queueSearch(keywordDesktop, true)} on:focus={() => search(keywordDesktop, true)}
            class="transition-all pl-10 text-sm bg-transparent outline-0
          h-full w-40 active:w-60 focus:w-60 text-black/50 dark:text-white/50"
     >
@@ -270,7 +306,7 @@ $: if (initialized && keywordMobile) {
 top-20 left-4 md:left-[unset] right-4 shadow-2xl rounded-2xl p-2">
 
 	<p id="search-status" class="sr-only" aria-live="polite">
-		{isSearching ? "Searching" : result.length ? `${result.length} results` : ""}
+		{isSearching ? "Searching" : result.length ? `${result.length} results` : searchedKeyword ? "검색 결과가 없습니다." : ""}
 	</p>
 
     <!-- search bar inside panel for phone/tablet -->
@@ -279,15 +315,18 @@ top-20 left-4 md:left-[unset] right-4 shadow-2xl rounded-2xl p-2">
       dark:bg-white/5 dark:hover:bg-white/10 dark:focus-within:bg-white/10
   ">
         <Icon icon="material-symbols:search" class="absolute text-[1.25rem] pointer-events-none ml-3 transition my-auto text-black/30 dark:text-white/30"></Icon>
-		<input id="search-input-mobile" placeholder={i18n(I18nKey.search)} bind:value={keywordMobile}
+		<input id="search-input-mobile" placeholder={i18n(I18nKey.search)} bind:value={keywordMobile} on:input={() => queueSearch(keywordMobile, false)}
                class="pl-10 absolute inset-0 text-sm bg-transparent outline-0
                focus:w-60 text-black/50 dark:text-white/50"
         >
     </div>
 
     <!-- search results -->
+    {#if searchedKeyword && result.length === 0}
+        <p class="px-3 py-2 text-sm text-50">'{searchedKeyword}'에 대한 검색 결과가 없습니다.</p>
+    {/if}
     {#each result as item}
-        <a href={item.url}
+        <a href={item.url} on:click={onResultClick}
            class="transition first-of-type:mt-2 lg:first-of-type:mt-0 group block
        rounded-xl text-lg px-3 py-2 hover:bg-[var(--btn-plain-bg-hover)] active:bg-[var(--btn-plain-bg-active)]">
             <div class="transition text-90 inline-flex font-bold group-hover:text-[var(--primary)]">

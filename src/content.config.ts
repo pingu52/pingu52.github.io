@@ -2,15 +2,18 @@ import { defineCollection } from "astro:content";
 import { glob } from "astro/loaders";
 import { z } from "astro/zod";
 
+// z.coerce.date() alone turns an empty value (null) into 1970-01-01
+const dateField = z.union([z.date(), z.string()]).pipe(z.coerce.date());
+
 const postsCollection = defineCollection({
 	loader: glob({
 		pattern: "**/[^_]*.{md,mdx}",
 		base: "./src/content/posts",
 	}),
-	schema: z.object({
+	schema: z.strictObject({
 		title: z.string(),
-		published: z.coerce.date(),
-		updated: z.coerce.date().optional(),
+		published: dateField,
+		updated: dateField.optional(),
 		draft: z.boolean().optional().default(false),
 		description: z.string().optional().default(""),
 		image: z.string().optional().default(""),
