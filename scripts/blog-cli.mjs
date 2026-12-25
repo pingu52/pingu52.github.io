@@ -467,7 +467,8 @@ async function cmdNewPost(taxonomy, args) {
   // pnpm blog:post "제목" [--category "Linux" | "OS > Linux"] [--draft]
   //            [--dir "폴더명(1단계)"] [--date "YYYY-MM-DD"] [--open]
 
-  const title = args._[0];
+  // args._[0]은 서브커맨드("post")
+  const title = args._[1];
   if (!title) {
     die('Usage: pnpm blog:post "제목" [--category "라벨"] [--draft] [--dir "폴더"] [--date "YYYY-MM-DD"] [--open]');
   }
