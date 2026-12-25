@@ -7,6 +7,7 @@ import {
 	buildLeafLabelMap,
 	flattenSlugPathsWithPrefixes,
 	MAX_CATEGORY_DEPTH,
+	pruneEmptyCategories,
 	pruneTaxonomyToDepth,
 	resolvePostCategorySlugPath,
 } from "@/utils/category-taxonomy-utils";
@@ -42,9 +43,9 @@ const activeSlugPath = (() => {
 	return parts.slice(0, MAX_CATEGORY_DEPTH);
 })();
 
-const topLevel = taxonomyData;
+const topLevel = pruneEmptyCategories(taxonomyData, aggregateCountMap);
 
-const allPaths = flattenSlugPathsWithPrefixes(taxonomyData);
+const allPaths = flattenSlugPathsWithPrefixes(topLevel);
 const totalNodes = allPaths.length;
 const COLLAPSED_HEIGHT = "7.5rem";
 const COLLAPSE_THRESHOLD = 5;
@@ -159,6 +160,37 @@ const isActivePrefix = (slugPath: string[]) =>
   </ul>
 </WidgetLayout>
 
+<script>
+  // The sidebar is outside the Swup containers, so follow the current URL here.
+  const ACTIVE_CLASS = "text-[var(--primary)]";
+
+  function syncActiveCategory() {
+    const path = location.pathname.replace(/\/\d+\/?$/, "/");
+    const root = document.getElementById("categories");
+    root?.querySelectorAll<HTMLAnchorElement>("a[href]").forEach((link) => {
+      const isActive = link.pathname === path;
+      link.classList.toggle(ACTIVE_CLASS, isActive);
+      if (isActive) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+    root?.querySelectorAll("details").forEach((details) => {
+      const isActive = !!details.querySelector("a[aria-current]");
+      details.querySelector("summary")?.classList.toggle(ACTIVE_CLASS, isActive);
+      if (isActive) details.open = true;
+    });
+  }
+
+  syncActiveCategory();
+
+  const categories = document.getElementById("categories");
+  if (categories && categories.dataset.activeSync !== "1") {
+    categories.dataset.activeSync = "1";
+    const bind = () => window.swup.hooks.on("page:view", syncActiveCategory);
+    if (window.swup?.hooks) bind();
+    else document.addEventListener("swup:enable", bind, { once: true });
+  }
+</script>
+
 <style>
   /* 기본 details 마커 숨김 */
   details > summary {
@@ -166,5 +198,10 @@ const isActivePrefix = (slugPath: string[]) =>
   }
   details > summary::-webkit-details-marker {
     display: none;
+  }
+  /* text-neutral-* utilities override text-[var(--primary)], so set the active color here */
+  :global(#categories a[aria-current="page"]),
+  :global(#categories details:has(a[aria-current="page"]) > summary) {
+    color: var(--primary);
   }
 </style>

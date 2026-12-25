@@ -19,7 +19,7 @@ OSTEP의 가상화(Virtualization) 편은 프로세스에서 시작합니다.
 
 실습 환경을 처음 준비한다면 이전 글의 설치 절차부터 따라가면 됩니다.
 
-<https://pingu52.github.io/posts/computer-science/os-architecture/ostep-02-os-introduction/>
+[OSTEP 2장 글의 설치 절차](/posts/computer-science/os-architecture/ostep-02-os-introduction/)
 
 이번 실습에서는 `process-run.py`의 출력으로 프로세스 상태가 바뀌는 시점을 확인합니다.
 이미 받아 둔 `ostep-homework` 저장소가 있으면 그대로 사용합니다.

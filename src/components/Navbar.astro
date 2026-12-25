@@ -293,11 +293,17 @@ function setupNavbarA11y() {
     }, true);
 }
 
-setupNavbarA11y();
+// Swup re-runs this inline script on every navigation, but the navbar itself is kept. Bind once.
+const navbar = document.getElementById('navbar');
+if (navbar && navbar.dataset.a11yBound !== '1') {
+    navbar.dataset.a11yBound = '1';
+    setupNavbarA11y();
+}
 </script>
 
 {import.meta.env.PROD && <script is:inline define:vars={{scriptUrl: url('/pagefind/pagefind.js')}}>
 async function loadPagefind() {
+    if (window.pagefind) return; // already loaded before a Swup navigation
     try {
         const response = await fetch(scriptUrl, { method: 'HEAD' });
         if (!response.ok) {

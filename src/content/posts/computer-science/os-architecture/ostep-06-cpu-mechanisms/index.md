@@ -147,7 +147,7 @@ OS가 제어권을 얻었을 때, 스케줄러가 현재 프로세스(A)에서 �
 `getpid()`는 `trap` → `kernel` → `return-from-trap`을 거치는 가장 가벼운 시스템 콜 중 하나입니다.
 
 ```c
-# syscall_cost.c
+// syscall_cost.c
 
 #define _GNU_SOURCE
 #include <stdio.h>
@@ -188,7 +188,7 @@ int main(int argc, char **argv) {
 두 프로세스가 파이프를 통해 데이터를 주고받으며 강제로 `block`과 `unblock`을 반복하게 하여 전환 비용을 측정합니다.
 
 ```c
-# ctxswitch_pingpong.c
+// ctxswitch_pingpong.c
 
 #define _GNU_SOURCE
 #include <stdio.h>

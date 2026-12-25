@@ -52,4 +52,8 @@ export const en: Translation = {
 		"JavaScript is required for archive filtering and legacy redirects. Use the sidebar Tags/Categories or open the canonical /tag/... or /category/... URLs.",
 	[Key.archiveDescription]:
 		"Browse all posts by publication date. Use tags/categories for filtered feeds.",
+
+	[Key.notFound]: "Page not found",
+	[Key.notFoundDescription]:
+		"This page has moved or no longer exists. Try the home page or the archive.",
 };
