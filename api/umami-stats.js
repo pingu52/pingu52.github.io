@@ -1,6 +1,7 @@
 const DEFAULT_UMAMI_BASE_URL = "https://cloud.umami.is";
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_RANGE_DAYS = 366;
+const UPSTREAM_TIMEOUT_MS = 5000;
 
 function readEnv(...names) {
 	for (const name of names) {
@@ -10,15 +11,11 @@ function readEnv(...names) {
 	return undefined;
 }
 
-function firstQueryValue(value) {
-	return Array.isArray(value) ? value[0] : value;
-}
-
-function parseDays(value) {
-	const raw = firstQueryValue(value);
-	const parsed = Number(raw ?? 1);
-	if (!Number.isFinite(parsed) || parsed < 1) return 1;
-	return Math.min(Math.floor(parsed), MAX_RANGE_DAYS);
+// CDN 캐시는 쿼리 문자열별로 나뉘므로 "쿼리 없음"과 "?days=N"만 허용하고, 나머지는 null(400)로 처리
+function parseDays(url) {
+	const match = /^[^?]*(?:\?days=([1-9]\d{0,2}))?$/.exec(url ?? "");
+	const days = Number(match?.[1] ?? 1);
+	return match && days <= MAX_RANGE_DAYS ? days : null;
 }
 
 function normalizeUmamiBaseUrl(value) {
@@ -93,7 +90,7 @@ function visitorCount(data) {
 }
 
 async function fetchJson(url, headers = {}) {
-	const response = await fetch(url, { headers });
+	const response = await fetch(url, { headers, signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
 	const text = await response.text();
 	let data = null;
 	try {
@@ -115,20 +112,13 @@ function sendJson(response, statusCode, body, cacheControl) {
 	response.end(JSON.stringify(body));
 }
 
-function safeErrorMessage(error) {
-	const message = error instanceof Error ? error.message : String(error);
-	return message.replace(/[A-Za-z0-9_-]{20,}/g, "[redacted]");
-}
-
-async function buildShareClient(request) {
-	const queryShareSource = firstQueryValue(request.query?.share || request.query?.shareId);
-	const envShareSource = readEnv("PUBLIC_UMAMI_SHARE_ID", "UMAMI_SHARE_ID", "PUBLIC_UMAMI_SHARE_SLUG", "UMAMI_SHARE_SLUG");
-	const shareSource = queryShareSource || envShareSource;
+// 조회 대상은 환경 변수로만 결정한다. 요청 값을 섞으면 SSRF가 된다.
+async function buildShareClient() {
+	const shareSource = readEnv("PUBLIC_UMAMI_SHARE_ID", "UMAMI_SHARE_ID", "PUBLIC_UMAMI_SHARE_SLUG", "UMAMI_SHARE_SLUG");
 	const parsedShare = parseShareSource(shareSource);
-	const queryBaseUrl = firstQueryValue(request.query?.baseUrl);
 	const envBaseUrl = readEnv("PUBLIC_UMAMI_BASE_URL", "UMAMI_BASE_URL");
 	const shareId = parsedShare.shareId;
-	const baseUrl = normalizeUmamiBaseUrl(queryBaseUrl || parsedShare.baseUrl || envBaseUrl);
+	const baseUrl = normalizeUmamiBaseUrl(parsedShare.baseUrl || envBaseUrl);
 
 	if (!shareId) {
 		const error = new Error("MISSING_SHARE_ID");
@@ -164,11 +154,13 @@ export default async function handler(request, response) {
 		return sendJson(response, 405, { error: "Method not allowed" });
 	}
 
+	const days = parseDays(request.url);
+	if (days === null) return sendJson(response, 400, { error: "Invalid query" });
+
 	try {
-		const days = parseDays(request.query?.days);
 		const now = Date.now();
 		const recentStartAt = startOfKstDayMs(new Date(now - (days - 1) * ONE_DAY_MS));
-		const client = await buildShareClient(request);
+		const client = await buildShareClient();
 
 		const recentStatsUrl = buildUrl(client.baseUrl, `/api/websites/${client.websiteId}/stats`, {
 			startAt: recentStartAt,
@@ -205,7 +197,6 @@ export default async function handler(request, response) {
 		console.error("[umami-stats]", error);
 		return sendJson(response, error?.statusCode || 502, {
 			error: "Failed to fetch Umami stats.",
-			message: safeErrorMessage(error),
 		});
 	}
 }
