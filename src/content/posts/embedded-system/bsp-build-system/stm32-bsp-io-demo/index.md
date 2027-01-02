@@ -2,17 +2,15 @@
 title: "[STM32MP25] BSP I/O 데모: 버튼 → BME280 → HTTP (Yocto/systemd)"
 published: 2026-01-23
 image: "./images/01-systemctl-status.png"
-description: "STM32MP25(OpenSTLinux)에서 gpio-keys 버튼 이벤트로 BME280(IIO) 값을 읽어 HTTP로 전송하는 userspace 데모를 만들고, Yocto(meta-myboard) 레이어로 패키징해 systemd 서비스로 자동 실행까지 구성합니다."
+description: "STM32MP25(OpenSTLinux)에서 gpio-keys 버튼 이벤트로 BME280(IIO) 값을 읽어 HTTP로 보내는 userspace 데모를 만들고 Yocto(meta-myboard) 레이어 패키징과 systemd 자동 실행까지 구성했다."
 tags: [Linux, Yocto, OpenSTLinux, STM32MP25, GPIO, I2C, BME280, IIO, systemd, UART, libcurl]
 category: "BSP & Build"
 draft: false
 ---
 
-안녕하세요, pingu52입니다.
+임베디드 I/O 기초(GPIO/I2C/SPI/UART) 실습 겸 보드에서 버튼 이벤트가 들어오면 센서값을 읽어 서버로 보내는 최소 경로(DoD)를 만들어 봤다.
 
-임베디드 I/O 기초: GPIO/I2C/SPI/UART 실습의 형태로, **보드에서 이벤트가 발생하면 센서값을 읽어 서버로 전송하는 최소 경로(DoD)** 를 구현해 봤습니다.
-
-저는 아직 외부 LED/버튼 부품이 없어서, **보드에 기본으로 탑재된 버튼(gpio-keys → /dev/input/eventX)** 과 **기본 LED(/sys/class/leds)** 를 활용했습니다. I2C 센서는 앞서 bring-up 한 **BME280(IIO sysfs)** 를 그대로 재사용합니다.
+아직 외부 LED나 버튼 부품이 없어서 보드에 기본으로 달려 있는 버튼(gpio-keys → /dev/input/eventX)과 기본 LED(/sys/class/leds)를 그대로 썼다. I2C 센서는 앞서 bring-up 해 둔 BME280(IIO sysfs)을 재사용한다.
 
 ---
 
@@ -23,7 +21,7 @@ draft: false
 - 네트워크: userspace에서 HTTP POST(JSON)로 서버 전송
 - 서비스: systemd로 부팅 시 자동 실행
 
-구성 흐름은 아래 한 줄로 요약됩니다.
+전체 흐름은 한 줄이면 된다.
 
 > **button(gpio-keys) → bme280(IIO) → HTTP POST(JSON)**
 
@@ -31,9 +29,9 @@ draft: false
 
 ## 전제 조건
 
-- OpenSTLinux 부팅 완료, root 쉘 접근 가능
-- BME280 bring-up 완료(IIO sysfs에서 값 읽기 가능)
-- 보드가 서버(PC)와 같은 L2/L3 망에 있고 HTTP 포트가 열려 있음
+- OpenSTLinux가 부팅되어 있고 root 쉘에 접근할 수 있다.
+- BME280 bring-up이 끝나서 IIO sysfs에서 값을 읽을 수 있다.
+- 보드가 서버(PC)와 같은 L2/L3 망에 있고 HTTP 포트가 열려 있다.
 
 ---
 
@@ -41,29 +39,29 @@ draft: false
 
 ### 1.1 gpio-keys가 어떤 input event로 잡혔는지 확인
 
-보드에 기본으로 올라간 버튼은 보통 `gpio-keys`로 구성되어 있고 결과적으로 Linux에서는 **키보드 이벤트처럼** `/dev/input/eventX`로 노출됩니다.
+보드에 기본으로 올라간 버튼은 보통 `gpio-keys`로 잡혀 있다. 그래서 Linux에서는 키보드 이벤트처럼 `/dev/input/eventX`로 올라온다.
 
 ```bash
 cat /proc/bus/input/devices | sed -n '/gpio-keys/,+25p'
 ```
 
-아래처럼 `Name="gpio-keys"`, `Handlers=kbd event0`가 보이면, 이 보드에서는 버튼 이벤트가 `/dev/input/event0`으로 들어온다는 의미입니다.
+출력에 `Name="gpio-keys"`와 `Handlers=kbd event0`가 보이면 이 보드에서는 버튼 이벤트가 `/dev/input/event0`으로 들어온다는 뜻이다.
 
 ![gpio-keys input device](./images/02-gpio-keys.png)
 
 :::TIP
-`evtest /dev/input/event0`(패키지 설치 필요)로도 쉽게 키 코드가 확인됩니다.
+`evtest /dev/input/event0`(패키지 설치 필요)로도 키 코드를 금방 확인할 수 있다.
 :::
 
 ### 1.2 LED class 디바이스 확인 및 수동 제어
 
-보드 기본 LED는 `/sys/class/leds/` 아래에 노출됩니다.
+보드 기본 LED는 `/sys/class/leds/` 아래에 잡힌다.
 
 ```bash
 ls -1 /sys/class/leds
 ```
 
-예를 들어 `blue:heartbeat` 같은 이름이 보이면, 아래처럼 **트리거를 끄고(=none) 밝기를 직접 제어**할 수 있습니다.
+예를 들어 `blue:heartbeat` 같은 이름이 보이면 트리거를 끄고(=none) 밝기를 직접 제어할 수 있다.
 
 ```bash
 LED=blue:heartbeat
@@ -84,25 +82,25 @@ echo 0 > /sys/class/leds/${LED}/brightness
 
 ## 2. 서버(PC) 준비: 최소 수신기(recv.py)
 
-저는 PC에서 간단히 Python HTTP 서버로 `/ingest`를 받아 로그로 찍는 방식으로 시작했습니다.
+PC 쪽에는 간단히 Python HTTP 서버를 띄워 `/ingest` 요청을 받아 로그로 찍는 방식으로 시작했다.
 
 ### 2.1 ping이 안 되는데 HTTP가 되는 경우
 
-처음에 서버 IP로 ping이 안 간다에서 멈출 수 있는데, Windows 방화벽 정책 등에 따라 **ICMP Echo(ping)만 막고 TCP는 허용**되는 구성이 흔합니다.
+처음에 서버 IP로 ping이 안 가서 네트워크 문제인가 싶을 수 있다. 근데 Windows 방화벽 정책 같은 이유로 ICMP Echo(ping)만 막고 TCP는 열어 둔 구성이 흔하다.
 
-실제로 보드에서 라우팅은 정상으로 잡혀 있었습니다.
+실제로 보드에서 라우팅 자체는 정상으로 잡혀 있었다.
 
 ![ip route get](./images/03-ip-route-get.png)
 
-그리고 TCP 레벨에서는 연결까지는 되었지만 서버가 예외로 죽어서 `Empty reply from server`가 발생하는 상태였습니다.
+TCP 연결도 붙고 있었는데 서버 쪽이 예외로 죽으면서 `Empty reply from server`가 뜨던 상황이었다.
 
 ![curl empty reply](./images/04-curl-empty-reply.png)
 
-따라서 이 단계에서는 ping 유무보다 **HTTP 요청이 정상 응답(예: 204/200)을 받는지**를 먼저 확인하는 편이 작업이 빠릅니다.
+그래서 이 단계에서는 ping이 되냐 안 되냐보다 HTTP 요청에 204나 200 같은 정상 응답이 떨어지는지부터 확인하는 편이 훨씬 빠르다.
 
 ### 2.2 수신 서버 코드(예외 수정 포함)
 
-아래는 제가 사용한 최소 수신 서버입니다.
+예외를 고쳐서 실제로 쓴 최소 수신 서버 코드다.
 
 ```python
 # recv.py
@@ -144,16 +142,16 @@ python recv.py
 
 ### 3.1 동작 요구사항(DoD)
 
-- 버튼 입력 발생 → BME280 센서값 1회 읽기
+- 버튼 입력 감지 → BME280 센서값 1회 읽기
 - JSON payload 구성 → 서버 `/ingest`로 HTTP POST
 - 성공/실패를 journal 로그로 남기기
 
 ### 3.2 참고 구현(단일 C 파일)
 
-아래는 최소 동작을 목표로 한 단일 파일 구현 예시입니다.
+최소 동작만 먼저 돌아가게 만든 단일 C 파일 구현이다.
 
 - 입력: `/dev/input/event0`에서 `struct input_event` 읽기
-- 센서: IIO sysfs 파일을 직접 읽기(값 없으면 error payload)
+- 센서: IIO sysfs 파일 직접 읽기(값 없으면 error payload)
 - 전송: libcurl로 HTTP POST
 - 설정: `SERVER_URL`, `INPUT_EVENT`, `LED_NAME` 환경변수로 런타임 주입
 
@@ -388,13 +386,11 @@ int main(void) {
 
 ## 4. Yocto(meta-myboard)로 패키징: 이미지 포함 + systemd 자동 실행
 
-이 글에서는 커널/DT를 건드리지 않고 **userspace 앱을 레이어에서 패키징해서 이미지에 포함**시키는 쪽에 집중합니다.
+커널이나 DT는 손대지 않고 userspace 앱만 레이어에 패키징해서 이미지에 넣는 쪽에 집중한다.
 
 ### 4.1 레이어 파일 배치(예시)
 
-`meta-myboard`에 아래처럼 배치하는 구성을 기준으로 합니다.
-
-[github stm32mp2-bsp-lab](https://github.com/pingu52/stm32mp2-bsp-lab)를 기반으로 작성하였습니다.
+`meta-myboard` 안의 파일 배치는 이런 구조로 잡았다. [github stm32mp2-bsp-lab](https://github.com/pingu52/stm32mp2-bsp-lab) 저장소 구성을 참고해 작성했다.
 
 ```bash
 meta-myboard/
@@ -411,7 +407,7 @@ meta-myboard/
 
 ### 4.2 레시피(bsp-io-demo_1.0.bb)
 
-`LIC_FILES_CHKSUM`은 빌드 로그에서 나온 새로운 md5 값으로 맞춥니다.
+`LIC_FILES_CHKSUM`은 빌드 로그에서 나온 새 md5 값으로 맞춰 준다.
 
 ```ini
 # bsp-io-demo_1.0.bb
@@ -454,7 +450,7 @@ do_install() {
 ```
 
 :::TIP
-`--libs`가 쉘에서 **명령으로 오해되지 않도록** `$(${PKG_CONFIG} ...)` 형태로 감쌉니다.
+`--libs`가 쉘에서 별도 명령으로 잘못 해석되지 않게 `$(${PKG_CONFIG} ...)`로 감싸 둔다.
 :::
 
 ### 4.3 systemd 유닛(bsp-io-demo.service)
@@ -504,25 +500,25 @@ IMAGE_INSTALL:append = " bsp-io-demo"
 systemctl status bsp-io-demo --no-pager
 ```
 
-서비스가 `active (running)`이고 환경변수가 로그에 찍히면 1차 OK입니다.
+서비스 상태가 `active (running)`으로 뜨고 환경변수가 로그에 찍히면 일단 1차 OK다.
 
 ![systemctl status](./images/01-systemctl-status.png)
 
-서비스 시작 직후 journal에 `SERVER_URL/LED_NAME/INPUT_EVENT`가 출력되면, systemd 환경변수 주입까지 정상입니다.
+서비스 시작 직후 journal에 `SERVER_URL/LED_NAME/INPUT_EVENT`가 출력되면 systemd 환경변수 주입까지 제대로 먹은 거다.
 
 ![journal start log](./images/08-journal-serverurl.png)
 
 :::TIP
-unit 파일을 수정했는데 "changed on disk" 경고가 뜨면 `systemctl daemon-reload` 후 서비스를 재시작합니다.
+unit 파일을 고쳤는데 "changed on disk" 경고가 뜨면 `systemctl daemon-reload`를 돌린 뒤 서비스를 다시 시작한다.
 :::
 
 ### 5.2 HTTP 전송 성공 확인(journal + 서버 로그)
 
-버튼을 눌렀을 때 보드에서 아래처럼 `post_result=OK`가 찍히면 전송 성공입니다.
+버튼을 눌렀을 때 보드 로그에 `post_result=OK`가 찍히면 전송 성공이다.
 
 ![journal post OK](./images/09-journal-post-ok.png)
 
-서버 측에서는 요청이 들어오면서 204 응답이 찍힙니다.
+서버 쪽 콘솔에도 요청이 들어오면서 204 응답이 찍힌다.
 
 ![server 204](./images/10-server-204.png)
 
@@ -542,14 +538,14 @@ ip route get <본인 서버 IP>
 
 ### 6.2 `Empty reply from server`는 서버가 예외로 연결을 끊는 경우가 많음
 
-보드에서 `curl -v`로 확인했을 때 연결은 되는데 응답이 비어 있으면(=서버가 제대로 응답 못함) 서버 콘솔/로그에서 예외를 확인합니다.
+보드에서 `curl -v`를 날렸을 때 연결은 붙는데 응답이 비어 있다면 서버 쪽이 제대로 응답하지 못한 거다. 서버 콘솔이나 로그에 예외가 찍혀 있는지부터 확인한다.
 
 ![curl empty reply](./images/04-curl-empty-reply.png)
 
 ### 6.3 `sensor read failed`가 뜨는 경우
 
-- BME280 IIO 디바이스 번호가 바뀌었을 수 있음(`/sys/bus/iio/devices/iio:deviceX/`)
-- 필요한 sysfs 파일명이 환경에 따라 다를 수 있음
+- BME280 IIO 디바이스 번호(`/sys/bus/iio/devices/iio:deviceX/`)가 바뀌었을 수 있다.
+- 필요한 sysfs 파일명이 환경에 따라 다를 수 있다.
 
 ```bash
 for d in /sys/bus/iio/devices/iio:device*; do
@@ -562,7 +558,7 @@ done
 
 ### 6.4 systemd 유닛 변경 경고("changed on disk")
 
-`systemctl status`에 아래 경고가 보이면, 유닛 파일이 변경되었는데 systemd가 아직 반영하지 않은 상태입니다.
+`systemctl status`에 이런 경고가 뜬다면 유닛 파일은 바뀌었는데 systemd가 아직 새 설정을 읽어 들이지 않은 상태다.
 
 ![systemctl changed on disk](./images/06-systemctl-status-initial.png)
 

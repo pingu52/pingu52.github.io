@@ -1,37 +1,36 @@
 ---
 title: "[STM32MP25] OpenSTLinux Wi‑Fi 설정: wpa_supplicant + systemd-networkd"
 published: 2026-01-05
-description: "STM32MP25(OpenSTLinux)에서 wlan0를 wpa_supplicant로 연결하고 systemd-networkd로 DHCP 주소를 받는 방법을 정리합니다."
+description: "STM32MP25(OpenSTLinux) 보드에서 wpa_supplicant로 wlan0을 무선망에 붙이고 systemd-networkd로 DHCP IP까지 자동으로 받는 설정 과정을 정리했다."
 tags: [OpenSTLinux, STM32MP25, Wi-Fi, WLAN, wlan0, wpa_supplicant, systemd-networkd, systemd, Linux]
 category: "BSP & Build"
 image: "./images/08-networkctl-routable.png"
 draft: false
 ---
 
-안녕하세요, pingu52입니다.  
-이번 글에서는 **STM32MP25-DISCO(OpenSTLinux)** 에서 **Wi‑Fi(WLAN)** 를 설정해 `wlan0`가 **부팅 시 자동으로 연결**되도록 구성하는 방법을 정리합니다.
+STM32MP25-DISCO(OpenSTLinux)에서 Wi‑Fi(WLAN)를 잡아 두고 부팅할 때마다 `wlan0`가 알아서 붙게 만드는 설정이다.
 
-저는 ST Wiki의 가이드를 기준으로 진행했고 실제 보드에서 확인한 로그/스크린샷을 함께 첨부했습니다.
+ST Wiki 가이드를 따라가면서 실제 보드에서 찍은 로그와 스크린샷을 같이 남겼다.
 
 ---
 
 ## 구성 개요
 
-- **wpa_supplicant**: SSID/PSK 기반 무선 인증 및 연결
-- **systemd-networkd**: 링크 관리 및 **DHCP(IPv4)** 로 IP 할당
+- **wpa_supplicant**: SSID/PSK 무선 인증과 AP 연결 담당
+- **systemd-networkd**: 링크 관리와 DHCP(IPv4) IP 할당 담당
 
 ---
 
 ## 전제 조건
 
-- OpenSTLinux 부팅 완료, root 쉘 접근 가능
-- 무선 인터페이스가 `wlan0`로 잡혀 있음(환경에 따라 `wlan1`일 수도 있으니 실제 이름 확인)
+- OpenSTLinux 부팅이 끝나 있고 root 쉘에 접근할 수 있어야 한다.
+- 무선 인터페이스가 `wlan0`로 잡혀 있어야 한다(환경에 따라 `wlan1`일 수도 있으니 실제 이름부터 확인한다).
 
 ---
 
 ## 1. wlan0 상태 확인 및 UP
 
-먼저 인터페이스가 보이는지 확인합니다.
+일단 인터페이스가 잡히는지부터 확인한다.
 
 ```bash
 ifconfig -a
@@ -39,11 +38,11 @@ ifconfig -a
 ip link
 ```
 
-`ifconfig wlan0`에서 `UP` 표시가 없다면 아직 내려가 있는 상태입니다.
+`ifconfig wlan0` 출력에 `UP`이 안 보이면 아직 내려가 있는 상태다.
 
 ![ifconfig wlan0 출력 예시 (UP 없음)](./images/03-ifconfig-wlan0-down.png)
 
-올려줍니다.
+바로 올려 준다.
 
 ```bash
 ifconfig wlan0 up
@@ -57,7 +56,7 @@ ip link set wlan0 up
 
 ## 2. SSID 스캔으로 무선 동작 확인
 
-주변 AP가 보이면 드라이버/펌웨어/안테나 쪽은 1차로 정상 가능성이 높습니다.
+주변 AP 목록이 뜨면 드라이버·펌웨어·안테나 쪽은 일단 1차로 정상일 가능성이 높다.
 
 ```bash
 iw dev wlan0 scan | grep SSID
@@ -69,7 +68,7 @@ iw dev wlan0 scan | grep SSID
 
 ## 3. systemd-networkd: wlan0 DHCP(IPv4) 설정
 
-`systemd-networkd`가 `wlan0`에 DHCP를 적용하도록 `.network` 파일을 둡니다.
+`systemd-networkd`가 `wlan0`에 DHCP를 물려 주게 `.network` 파일을 하나 만들어 둔다.
 
 ```ini
 # /lib/systemd/network/51-wireless.network
@@ -80,7 +79,7 @@ Name=wlan0
 DHCP=ipv4
 ```
 
-확인:
+잘 들어갔는지 확인한다.
 
 ```bash
 cat /lib/systemd/network/51-wireless.network
@@ -92,7 +91,7 @@ cat /lib/systemd/network/51-wireless.network
 
 ## 4. wpa_supplicant: SSID/PSK 설정
 
-`/etc/wpa_supplicant/wpa_supplicant-wlan0.conf` 를 준비합니다.
+`/etc/wpa_supplicant/wpa_supplicant-wlan0.conf`를 만든다.
 
 ```ini
 # /etc/wpa_supplicant/wpa_supplicant-wlan0.conf
@@ -112,7 +111,7 @@ network={
 ![wpa_supplicant-wlan0.conf 편집 화면](./images/07-wpa_supplicant-wlan0-conf.png)
 
 :::tip
-실무에서는 `wpa_passphrase "<SSID>" "<PASS>"`로 `psk=`를 생성해 붙여 넣는 편이 안전합니다(따옴표/이스케이프 실수 방지).
+실무에서는 `wpa_passphrase "<SSID>" "<PASS>"`로 `psk=`를 뽑아서 붙여 넣는 편이 안전하다. 따옴표나 이스케이프 실수를 막아 준다.
 :::
 
 ---
@@ -138,11 +137,11 @@ systemctl restart wpa_supplicant@wlan0.service
 networkctl --no-pager
 ```
 
-연결이 아직 안 된 상황에서는 아래처럼 `wlan0`가 `no-carrier / unmanaged`로 보일 수 있습니다.
+아직 연결 전이라면 `wlan0`가 `no-carrier / unmanaged` 상태로 뜰 수 있다.
 
 ![networkctl 예시: wlan0 no-carrier/unmanaged](./images/06-networkctl-unmanaged.png)
 
-정상 연결 후에는 `wlan0`가 `routable / configured`로 바뀌는 것을 확인할 수 있습니다.
+제대로 붙고 나면 `wlan0`가 `routable / configured`로 바뀐다.
 
 ![networkctl 예시: wlan0 routable/configured](./images/08-networkctl-routable.png)
 
@@ -162,14 +161,14 @@ ping -c 3 google.com
 
 ### 7.1 IP가 안 잡힐 때
 
-- `wpa_supplicant`가 실제로 붙었는지 로그 확인
+- `wpa_supplicant`가 AP에 실제로 붙었는지 로그부터 본다.
 
 ```bash
 systemctl status wpa_supplicant@wlan0 --no-pager
 journalctl -u wpa_supplicant@wlan0 -b --no-pager | tail -n 200
 ```
 
-- `systemd-networkd`가 DHCP를 수행하는지 확인
+- `systemd-networkd`가 DHCP를 제대로 돌리는지 확인한다.
 
 ```bash
 systemctl status systemd-networkd --no-pager
@@ -178,14 +177,14 @@ journalctl -u systemd-networkd -b --no-pager | tail -n 200
 
 ### 7.2 SSID 스캔이 안 될 때
 
-- 인터페이스가 UP인지 재확인
-- (있는 경우) rfkill 차단 여부 확인
+- 인터페이스가 UP 상태인지 다시 본다.
+- rfkill이 깔려 있으면 무선 차단이 걸려 있는지 확인한다.
 
 ```bash
 rfkill list
 ```
 
-- 드라이버/펌웨어 로그 확인
+- 드라이버나 펌웨어 쪽 에러 로그를 본다.
 
 ```bash
 dmesg | grep -iE "wlan|wifi|firmware|cfg80211" | tail -n 200

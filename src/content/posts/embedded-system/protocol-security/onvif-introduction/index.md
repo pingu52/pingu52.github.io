@@ -1,25 +1,23 @@
 ---
 title: "[ONVIF] 01. ONVIF란? IP 카메라 표준의 구조 이해하기"
 published: 2026-08-18
-description: "ONVIF가 해결하려는 문제와 Device/Client, WS-Discovery, SOAP, RTSP/RTP, ONVIF Profile의 관계를 공식 문서 기준으로 정리합니다."
+description: "ONVIF가 풀려는 문제부터 Device/Client, WS-Discovery, SOAP, RTSP/RTP, ONVIF Profile이 어떻게 엮이는지 공식 문서를 기준으로 정리했다."
 image: ""
 tags: [ONVIF, Network, IP Camera, WS-Discovery, SOAP, RTSP]
 category: "Protocol & Security"
 draft: false
 ---
 
-안녕하세요, pingu52입니다.
+IP 카메라를 공부하다 보면 ONVIF와 RTSP가 거의 세트로 따라다닌다. 처음 보면 둘 다 영상 받아 오는 프로토콜 같지만 실제 맡은 역할은 꽤 다르다.
 
-IP 카메라를 공부하다 보면 ONVIF와 RTSP가 거의 항상 함께 등장합니다. 처음에는 둘 다 영상을 가져오기 위한 프로토콜처럼 보이지만 실제 역할은 다릅니다.
+- ONVIF는 제조사가 다른 IP 기반 보안 장치와 클라이언트가 서로 붙을 수 있게 정해 둔 인터페이스 표준 모음이다.
+- RTSP는 스트리밍 세션을 열고 제어하는 프로토콜이다.
+- 실제 영상·음성·메타데이터는 주로 RTP로 전달된다.
 
-- ONVIF는 서로 다른 제조사의 IP 기반 보안 장치와 클라이언트가 연동하기 위한 **인터페이스 표준 모음**입니다.
-- RTSP는 스트리밍 세션을 제어하기 위한 프로토콜입니다.
-- 실제 영상·음성·메타데이터는 주로 RTP를 통해 전달됩니다.
-
-이번 글에서는 실습에 들어가기 전에 ONVIF가 무엇을 표준화하는지, 카메라를 발견한 뒤 스트림을 받기까지 어떤 기술이 연결되는지 정리합니다.
+실습에 들어가기 전에 ONVIF가 어디까지를 표준화하는지, 카메라를 찾고 스트림을 받기까지 어떤 기술이 이어지는지 먼저 뼈대부터 잡아 둔다.
 
 :::note
-이 글은 ONVIF 공식 문서를 읽고 정리한 개념편입니다. 아직 실제 장치 호출이나 패킷 캡처로 검증한 내용은 포함하지 않았습니다. 예제 메시지와 장치별 차이는 후속 실습편에서 직접 확인할 예정입니다.
+ONVIF 공식 문서를 읽고 정리한 개념편이다. 아직 실제 장치 호출이나 패킷 캡처로 검증한 내용은 넣지 않았다. 예제 메시지와 장치별 차이는 뒤이은 실습편에서 직접 확인할 예정이다.
 :::
 
 ## 시리즈 구성
@@ -31,26 +29,26 @@ IP 카메라를 공부하다 보면 ONVIF와 RTSP가 거의 항상 함께 등장
 
 ## 1. ONVIF가 필요한 이유
 
-IP 카메라와 VMS(Video Management System), NVR(Network Video Recorder)이 모두 같은 제조사의 제품이라면 제조사가 제공하는 전용 API만으로도 연동할 수 있습니다.
+IP 카메라와 VMS(Video Management System), NVR(Network Video Recorder)이 전부 같은 제조사 제품이라면 제조사 전용 API만으로도 충분히 붙일 수 있다.
 
-문제는 서로 다른 제조사의 제품을 함께 사용하려고 할 때 발생합니다.
+문제는 서로 다른 제조사 제품을 섞어 쓰려 할 때 생긴다.
 
-- 카메라를 네트워크에서 찾는 방법
-- 제조사와 모델, 지원 기능을 조회하는 방법
-- 영상 해상도와 인코더 설정을 확인하는 방법
-- 스트림 주소를 얻는 방법
-- PTZ(Pan/Tilt/Zoom)를 제어하는 방법
-- 움직임 감지와 같은 이벤트를 받는 방법
+- 카메라를 네트워크에서 찾는 법
+- 제조사·모델·지원 기능을 조회하는 법
+- 영상 해상도와 인코더 설정을 확인하는 법
+- 스트림 주소를 받아 오는 법
+- PTZ(Pan/Tilt/Zoom)를 제어하는 법
+- 움직임 감지 같은 이벤트를 받는 법
 
-이 인터페이스가 제조사마다 전부 다르면 VMS나 NVR은 제조사별 코드를 따로 구현해야 합니다. ONVIF는 IP 기반 물리 보안 제품 사이의 통신 인터페이스를 표준화해 이 문제를 줄입니다.
+이게 제조사마다 죄다 다르면 VMS나 NVR 쪽에서 제조사별 코드를 따로 짜 넣어야 한다. ONVIF는 IP 기반 물리 보안 제품 사이의 통신 인터페이스를 표준으로 묶어 이런 부담을 줄여 준다.
 
-ONVIF는 2008년 Axis Communications, Bosch Security Systems, Sony Corporation이 설립한 포럼입니다. 현재 범위는 네트워크 비디오뿐 아니라 출입 통제와 분석 메타데이터 등으로 확장되어 있습니다.
+2008년에 Axis Communications, Bosch Security Systems, Sony Corporation이 함께 세운 포럼이다. 지금은 네트워크 비디오뿐 아니라 출입 통제와 분석 메타데이터 영역까지 범위가 넓어졌다.
 
-ONVIF는 표준을 만들고 그 표준을 구현한 Device와 Client가 공통된 방식으로 통신할 수 있도록 인터페이스를 정의합니다.
+여기서 표준을 정의해 두면 그걸 구현한 Device와 Client가 공통된 방식으로 통신할 수 있다.
 
 ## 2. ONVIF가 표준화하는 것과 하지 않는 것
 
-ONVIF는 네트워크 경계에서 Device와 Client가 주고받는 요청, 응답, 데이터 형식을 정의합니다.
+ONVIF는 네트워크 경계에서 Device와 Client가 주고받는 요청, 응답, 데이터 형식을 정의한다.
 
 | 구분 | 내용 |
 | --- | --- |
@@ -58,38 +56,38 @@ ONVIF는 네트워크 경계에서 Device와 Client가 주고받는 요청, 응�
 | ONVIF가 재사용하는 것 | XML, SOAP, WSDL, HTTP, WS-Discovery, RTSP, RTP 등 기존 표준 |
 | ONVIF가 보장하지 않는 것 | 화질과 성능 같은 제품 품질, 모든 제조사 확장 기능, 설치 환경 전체의 보안성 |
 
-제품마다 지원하는 ONVIF 기능이 다릅니다. 어떤 **ONVIF Profile**을 지원하는지와 필요한 기능이 해당 Profile의 필수 또는 조건부 항목에 포함되는지까지 확인해야 합니다.
+제품마다 지원하는 ONVIF 기능이 다르다. 어떤 ONVIF Profile을 지원하는지, 필요한 기능이 그 Profile의 필수 항목인지 조건부 항목인지까지 따져 봐야 한다.
 
 :::warning
-ONVIF 적합성은 상호 운용을 위한 인터페이스 범위를 의미합니다. 제품의 화질과 안정성, 보안 수준은 별도로 평가해야 합니다.
+ONVIF 적합성은 상호 운용을 위한 인터페이스 범위만 말해 준다. 제품 자체의 화질과 안정성, 보안 수준은 따로 평가해야 한다.
 :::
 
 ## 3. Device와 Client
 
-ONVIF에서는 요청을 보내는 쪽을 Client, 요청을 받아 처리하는 쪽을 Device라고 부릅니다.
+ONVIF에서는 요청을 보내는 쪽이 Client, 받아서 처리하는 쪽이 Device다.
 
-- **Device**: ONVIF Service를 제공하는 쪽입니다. IP 카메라나 비디오 인코더가 대표적입니다.
-- **Client**: Device의 Service를 호출하는 쪽입니다. VMS, NVR, 관리 프로그램 등이 해당합니다.
+- **Device**: ONVIF Service를 내주는 쪽이다. IP 카메라나 비디오 인코더가 대표적이다.
+- **Client**: Device의 Service를 호출하는 쪽이다. VMS, NVR, 관리 프로그램 등이 여기 들어간다.
 
-ONVIF Core Specification에서는 Device를 Service Provider, Client를 Service Requester로 설명합니다. 즉, Client가 정해진 형식으로 요청하면 Device가 자신의 정보와 기능, 설정값을 응답하는 구조입니다.
+ONVIF Core Specification에서도 Device를 Service Provider, Client를 Service Requester라고 부른다. Client가 정해진 형식으로 요청을 보내면 Device가 자기 정보와 기능, 설정값을 돌려주는 식이다.
 
-이 구조에서 장치 관리의 진입점은 Device Service입니다. 현재 Core Specification에서 Device Service의 고정 경로는 다음과 같습니다.
+장치 관리의 첫 진입점은 Device Service다. 현재 Core Specification은 Device Service 경로를 이렇게 고정해 둔다.
 
 ```text
 /onvif/device_service
 ```
 
-실제로는 WS-Discovery 응답이나 사전에 알고 있는 주소를 통해 scheme, IP, port를 포함한 전체 endpoint를 얻은 뒤 접근합니다.
+실제로 붙을 때는 WS-Discovery 응답이나 미리 알고 있던 주소에서 scheme, IP, port까지 포함한 전체 endpoint를 얻어 접근한다.
 
 ```text
 http://<device-address>:<port>/onvif/device_service
 ```
 
-Device Service에서는 장치 정보, 네트워크와 시스템 설정을 다루고 `GetServices`나 `GetCapabilities` 같은 연산으로 장치가 제공하는 다른 Service를 확인할 수 있습니다.
+Device Service에서는 장치 정보와 네트워크·시스템 설정을 다룬다. 장치가 지원하는 다른 Service 목록도 여기서 `GetServices`나 `GetCapabilities` 연산으로 확인할 수 있다.
 
 ## 4. 하나의 프로토콜이 아니라 여러 표준의 조합
 
-ONVIF를 이해하기 어려운 이유 중 하나는 통신 과정 전체가 하나의 프로토콜로 끝나지 않기 때문입니다.
+ONVIF가 처음에 잘 안 잡히는 건 통신 과정 전체가 프로토콜 하나로 끝나지 않아서다. 단계마다 기존 표준을 따로 가져다 쓴다.
 
 | 기술 | ONVIF에서의 주요 역할 |
 | --- | --- |
@@ -101,21 +99,21 @@ ONVIF를 이해하기 어려운 이유 중 하나는 통신 과정 전체가 하
 | RTSP | 스트리밍 세션 설정과 재생 제어 |
 | RTP/RTCP | 영상·음성·메타데이터 전송과 제어 정보 교환 |
 
-Core Specification은 장치 발견, 장치 관리, 이벤트 프레임워크를 정의합니다. 미디어 설정, PTZ, Imaging, Analytics, Recording과 같은 기능은 각각 별도의 Service Specification으로 나뉩니다.
+Core Specification은 장치 발견과 장치 관리, 이벤트 프레임워크를 다룬다. 미디어 설정이나 PTZ, Imaging, Analytics, Recording 같은 기능은 각자 별도의 Service Specification으로 나뉜다.
 
-Device가 제공하는 Service를 확인하고 목적에 맞는 연산을 차례로 호출합니다.
+먼저 Device가 지원하는 Service를 확인하고 목적에 맞는 연산을 차례로 호출하는 구조다.
 
 ## 5. 장치를 찾는 WS-Discovery
 
-처음 연결하는 카메라의 IP 주소를 모른다면 Client는 먼저 장치를 찾아야 합니다. ONVIF의 장치 발견은 WS-Discovery를 기반으로 합니다.
+처음 붙이는 카메라의 IP 주소를 모른다면 Client가 일단 장치를 찾아야 한다. ONVIF는 이 장치 발견 단계에 WS-Discovery를 쓴다.
 
-WS-Discovery의 ad hoc mode에서는 Client가 UDP multicast로 `Probe` 메시지를 보내고 조건에 맞는 Device가 `ProbeMatch`로 응답합니다. IPv4 multicast 주소와 port는 다음과 같습니다.
+WS-Discovery의 ad hoc mode에서는 Client가 UDP multicast로 `Probe` 메시지를 보내고 조건에 맞는 Device가 `ProbeMatch`로 응답한다. IPv4 multicast 주소와 port는 정해져 있다.
 
 ```text
 239.255.255.250:3702/UDP
 ```
 
-발견 과정에 등장하는 대표 메시지는 다음과 같습니다.
+발견 과정에서 주로 오가는 메시지는 다섯 가지다.
 
 - `Hello`: Device가 네트워크에 참여했음을 알림
 - `Probe`: Client가 조건에 맞는 Device를 검색
@@ -123,23 +121,23 @@ WS-Discovery의 ad hoc mode에서는 Client가 UDP multicast로 `Probe` 메시�
 - `Resolve`: endpoint reference에 해당하는 주소를 요청
 - `Bye`: Device가 네트워크를 떠남을 알림
 
-ONVIF Device는 discoverable mode일 때 `Probe`를 수신하고 일치하면 Device Service에 접근할 수 있는 주소를 `XAddrs`에 담아 응답합니다.
+ONVIF Device는 discoverable mode일 때 `Probe`를 받아 조건이 맞으면 Device Service에 접근할 주소를 `XAddrs`에 담아 돌려준다.
 
 :::note
-WS-Discovery의 IPv4 검색 요청은 multicast로 보냅니다. 라우터나 VLAN 경계를 넘어 multicast가 전달된다고 가정할 수 없으므로, IP 통신은 가능하지만 자동 검색만 되지 않는 상황도 별도로 구분해야 합니다.
+WS-Discovery의 IPv4 검색 요청은 multicast로 나간다. 라우터나 VLAN 경계를 넘어 multicast가 그대로 전달된다고 장담할 수 없다. IP 통신은 되는데 자동 검색만 안 되는 상황은 따로 떼어 봐야 한다.
 :::
 
 ## 6. SOAP와 WSDL로 장치를 제어한다
 
-Device를 발견한 다음에는 장치의 정보를 읽거나 설정을 변경해야 합니다. ONVIF의 관리와 설정 인터페이스는 Web Services를 기반으로 합니다.
+Device를 찾고 나면 이제 장치 정보를 읽거나 설정을 바꿔야 한다. ONVIF의 관리·설정 인터페이스는 Web Services 규격을 따른다.
 
-- **XML**은 데이터를 표현합니다.
-- **SOAP**은 요청과 응답을 Envelope, Header, Body 구조로 전달합니다.
-- **WSDL**은 사용할 수 있는 연산과 각 메시지의 형식을 설명합니다.
+- **XML**: 데이터를 표현한다.
+- **SOAP**: 요청과 응답을 Envelope, Header, Body 구조에 담아 주고받는다.
+- **WSDL**: 쓸 수 있는 연산과 각 메시지 형식을 기술한다.
 
-예를 들어 Client가 Device의 제조사, 모델, 펌웨어 정보를 알고 싶다면 Device Service의 `GetDeviceInformation` 연산을 호출할 수 있습니다. 지원하는 Service를 확인하려면 `GetServices`를 사용할 수 있습니다.
+예를 들어 Client가 Device의 제조사·모델·펌웨어 정보를 알고 싶으면 Device Service의 `GetDeviceInformation` 연산을 호출할 수 있다. 지원하는 Service 목록을 보려면 `GetServices`를 쓰면 된다.
 
-각 Service는 역할이 나뉘어 있습니다.
+Service마다 맡은 역할이 따로 나뉜다.
 
 | Service | 역할 예시 |
 | --- | --- |
@@ -151,11 +149,11 @@ Device를 발견한 다음에는 장치의 정보를 읽거나 설정을 변경�
 | Recording / Search / Replay | 녹화 제어, 검색, 재생 |
 | Analytics | 영상 분석 기능과 규칙 설정 |
 
-장치마다 지원하는 Service와 선택 기능은 다를 수 있습니다. 따라서 특정 endpoint나 연산이 항상 존재할 것이라고 가정하기보다 Device가 응답한 Service와 capability를 기준으로 다음 요청을 구성해야 합니다.
+장치마다 지원하는 Service와 선택 기능은 다를 수 있다. 특정 endpoint나 연산이 늘 있을 거라고 짐작하기보다 Device가 응답한 Service와 capability를 보고 다음 요청을 맞춰야 한다.
 
 ## 7. 스트림 URI를 얻기까지의 흐름
 
-IP 카메라 영상을 받는 대표 흐름을 단순화하면 다음과 같습니다.
+IP 카메라 영상을 받기까지의 대표 흐름을 단순하게 그려 보면 이런 순서로 이어진다.
 
 ```text
 Client                                                   Device
@@ -175,44 +173,44 @@ Client                                                   Device
   | == RTSP session control / RTP media stream ============ |
 ```
 
-단계별로 정리하면 다음과 같습니다.
+다섯 단계로 나눠 볼 수 있다.
 
-1. WS-Discovery로 Device Service endpoint를 찾습니다.
-2. Device Service에서 장치가 제공하는 Service와 capability를 확인합니다.
-3. Media 또는 Media2 Service에서 사용할 Media Profile을 조회합니다.
-4. 선택한 Media Profile의 token으로 `GetStreamUri`를 호출합니다.
-5. 반환된 URI에 RTSP 등으로 연결해 스트리밍 세션을 시작합니다.
+1. WS-Discovery로 Device Service endpoint를 찾는다.
+2. Device Service에서 장치가 지원하는 Service와 capability를 확인한다.
+3. Media 또는 Media2 Service에서 쓸 Media Profile을 조회한다.
+4. 고른 Media Profile의 token으로 `GetStreamUri`를 호출한다.
+5. 돌려받은 URI에 RTSP 등으로 붙어 스트리밍 세션을 시작한다.
 
-이 순서는 전체 구조를 이해하기 위한 대표 흐름입니다. 실제 호출에서는 장치 인증, 지원 Profile, Media와 Media2의 차이, transport 설정에 따라 요청 내용이 달라질 수 있습니다.
+전체 그림을 잡기 위한 대표 흐름일 뿐이다. 실제 호출에서는 장치 인증이나 지원 Profile, Media와 Media2의 차이, transport 설정에 따라 요청 내용이 달라질 수 있다.
 
 ## 8. ONVIF와 RTSP는 무엇이 다른가
 
-ONVIF와 RTSP를 같은 계층의 경쟁 기술로 보면 흐름이 잘 이해되지 않습니다.
+ONVIF와 RTSP를 같은 층위에서 경쟁하는 기술로 보면 전체 흐름이 꼬인다.
 
 ### ONVIF
 
-- 장치를 발견합니다.
-- 장치가 제공하는 기능을 조회합니다.
-- 미디어와 PTZ, 이벤트 등의 설정·제어 인터페이스를 제공합니다.
-- Media Service를 통해 Client가 사용할 stream URI를 요청할 수 있습니다.
+- 장치를 찾는다.
+- 장치가 지원하는 기능을 조회한다.
+- 미디어·PTZ·이벤트 같은 설정과 제어 인터페이스를 맡는다.
+- Media Service로 Client가 쓸 stream URI를 요청할 수 있다.
 
 ### RTSP
 
-- 반환받은 URI로 스트리밍 세션을 설정합니다.
-- `DESCRIBE`, `SETUP`, `PLAY`, `PAUSE`, `TEARDOWN` 같은 메서드로 세션을 제어합니다.
-- 영상 데이터 자체는 일반적으로 RTP로 전달됩니다.
+- 받은 URI로 스트리밍 세션을 연다.
+- `DESCRIBE`, `SETUP`, `PLAY`, `PAUSE`, `TEARDOWN` 같은 메서드로 세션을 제어한다.
+- 실제 영상 데이터는 보통 RTP로 오간다.
 
-즉, RTSP 주소를 이미 알고 있다면 ONVIF 호출 없이 영상만 재생할 수도 있습니다. 하지만 이 경우 장치 자동 발견, capability 조회, 표준화된 미디어 설정, PTZ와 이벤트 같은 ONVIF 기능은 별개의 문제로 남습니다.
+RTSP 주소를 이미 알고 있다면 굳이 ONVIF를 거치지 않고 영상만 바로 재생할 수도 있다. 근데 그렇게만 붙이면 장치 자동 발견, capability 조회, 표준화된 미디어 설정, PTZ와 이벤트 같은 ONVIF 기능은 별개의 문제로 남는다.
 
-**ONVIF로 장치와 스트림 정보를 얻고, RTSP로 재생을 제어하고, RTP로 미디어 데이터를 받습니다.**
+**ONVIF로 장치와 스트림 정보를 얻고 RTSP로 재생을 제어한 뒤 RTP로 미디어 데이터를 받는다.**
 
 ## 9. ONVIF Profile은 기능 호환성의 기준이다
 
-ONVIF Specification 전체는 범위가 매우 넓습니다. 모든 Device와 Client가 모든 기능을 구현하도록 요구하면 현실적으로 상호 운용이 어려워집니다.
+ONVIF Specification 전체 범위는 꽤 넓다. 모든 Device와 Client에 전체 기능을 다 구현하라고 요구하면 현실적으로 서로 맞추기 어렵다.
 
-ONVIF Profile은 특정 사용 사례를 구현하는 데 필요한 기능을 고정된 집합으로 묶습니다. Profile에는 필수 기능과 조건부 기능이 있으며 Device와 Client가 같은 Profile의 대응 요구사항을 구현할 때 해당 범위에서 상호 운용을 기대할 수 있습니다.
+그래서 나온 게 ONVIF Profile이다. 특정 사용 사례에 필요한 기능만 고정된 집합으로 묶어 둔다. Profile 안에는 필수 기능과 조건부 기능이 나뉘어 있고 Device와 Client가 같은 Profile의 대응 요구사항을 구현했을 때 그 범위 안에서 상호 운용을 기대할 수 있다.
 
-IP 비디오를 공부할 때 자주 만나는 Profile은 다음과 같습니다.
+IP 비디오 쪽을 보다 보면 주로 네 가지 Profile을 자주 마주친다.
 
 | Profile | 주요 목적 |
 | --- | --- |
@@ -221,61 +219,61 @@ IP 비디오를 공부할 때 자주 만나는 Profile은 다음과 같습니다
 | Profile G | 장치 또는 네트워크의 edge storage 녹화, 검색과 재생 제어 |
 | Profile M | 분석용 metadata와 event, object classification, analytics와 MQTT 연계 |
 
-2026년 8월 현재 Profile S는 지원 종료(deprecation) 절차가 진행 중입니다. 2027년 3월 31일 이후에는 제조사가 새 제품이나 새 firmware/software version을 Profile S 적합 제품으로 제출할 수 없습니다.
+2026년 8월 기준으로 Profile S는 지원 종료(deprecation) 절차가 진행 중이다. 2027년 3월 31일 이후에는 제조사가 새 제품이나 새 firmware/software version을 Profile S 적합 제품으로 제출할 수 없다.
 
-ONVIF는 배포된 Profile S 기반 시스템의 동작에는 영향이 없으며 등록된 특정 software/firmware version의 적합성도 제조사가 선언을 철회하기 전까지 유지된다고 설명합니다. 다만 지원 종료의 배경이 현재 권고에 맞지 않는 username token authentication인 만큼, 새 제품이나 구현을 검토할 때는 Profile T와 TLS/HTTPS 등 필요한 보안 기능을 함께 확인해야 합니다.
+이미 배포된 Profile S 시스템이 바로 영향을 받는 건 아니다. ONVIF 설명에 따르면 기존 시스템 동작에는 영향이 없고 등록된 특정 software/firmware version의 적합성도 제조사가 선언을 철회하기 전까지 그대로 유지된다. 다만 지원 종료 배경이 현재 권고에 맞지 않는 username token authentication인 만큼 새 제품이나 구현을 따져 볼 때는 Profile T와 TLS/HTTPS 같은 보안 기능도 같이 챙겨야 한다.
 
-접근 통제 영역에는 Profile A, C, D가 있지만 이번 네트워크 비디오 개념편에서는 다루지 않습니다.
+접근 통제 영역에는 Profile A, C, D도 있지만 네트워크 비디오 개념만 다루는 여기서는 빼 둔다.
 
 ### Profile과 Add-on
 
-Profile은 독립적인 제품 기능을 구성할 수 있는 고정된 요구사항 집합입니다. 반면 Add-on은 특정 사용 사례를 추가하는 더 작은 기능 집합이며 Add-on 적합성을 주장하려면 기본적으로 하나 이상의 ONVIF Profile에도 적합해야 합니다.
+Profile은 독립적인 제품 기능을 이루는 고정된 요구사항 집합이다. 반면 Add-on은 특정 사용 사례를 덧붙이는 더 작은 기능 묶음이고 Add-on 적합성을 주장하려면 기본적으로 하나 이상의 ONVIF Profile에도 적합해야 한다.
 
-Profile의 기능 집합은 하위 호환성을 위해 고정되지만 Add-on은 버전을 갖고 기술 변화에 맞게 갱신될 수 있다는 차이도 있습니다.
+하위 호환성을 지키려고 고정되는 Profile과 달리 Add-on은 버전을 두고 기술 변화에 맞춰 갱신될 수 있다는 차이도 있다.
 
 ## 10. ONVIF Profile과 Media Profile은 다르다
 
-ONVIF 문서를 읽을 때 가장 헷갈리기 쉬운 용어가 Profile입니다. 다음 두 Profile은 이름만 같을 뿐 역할이 다릅니다.
+ONVIF 문서를 읽다 보면 가장 먼저 헷갈리는 말이 바로 Profile이다. 이름만 같을 뿐 가리키는 대상이 다르다.
 
 | 용어 | 의미 | 예시 |
 | --- | --- | --- |
 | ONVIF Profile | 제품 간 기능 호환성을 정의한 요구사항 집합 | Profile S, T, G, M |
 | Media Profile | 한 Device 안에서 stream 구성을 묶은 설정 단위 | video source, encoder, audio, PTZ, analytics configuration의 조합 |
 
-Media Profile에는 video source와 encoder, audio, PTZ, analytics, metadata configuration 등이 장치 capability에 따라 연결됩니다. Client는 `GetProfiles`로 이 목록을 받고 특정 Media Profile의 token을 `GetStreamUri`에 전달해 해당 구성의 stream URI를 요청합니다.
+Media Profile에는 장치 capability에 따라 video source, encoder, audio, PTZ, analytics, metadata configuration 등이 묶여 들어간다. Client는 `GetProfiles`로 이 목록을 받아 온 뒤 원하는 Media Profile의 token을 `GetStreamUri`에 넘겨 그 구성의 stream URI를 요청한다.
 
-예를 들어 하나의 카메라가 다음 Media Profile을 제공할 수 있습니다.
+예를 들어 카메라 한 대가 이런 식으로 여러 Media Profile을 내줄 수 있다.
 
 - 고해상도 main stream용 Media Profile
 - 낮은 bitrate의 sub stream용 Media Profile
 - metadata와 analytics configuration이 포함된 Media Profile
 
-제품의 ONVIF Profile T나 M 적합성은 별도로 확인합니다. 제품 적합성 Profile과 장치 내부의 stream configuration을 반드시 구분해야 합니다.
+제품이 ONVIF Profile T나 M에 적합한지는 따로 확인한다. 제품 적합성 Profile과 장치 내부의 stream configuration은 반드시 갈라놓고 봐야 한다.
 
 ## 11. “ONVIF 지원”을 볼 때 확인할 것
 
-제품 또는 소프트웨어의 ONVIF 지원 여부를 판단할 때는 다음 순서로 보는 편이 좋습니다.
+제품이나 소프트웨어의 ONVIF 지원 여부를 따질 때는 이 순서로 확인하는 게 덜 헷갈린다.
 
-1. Device인지 Client인지 구분합니다.
-2. 지원한다고 명시한 ONVIF Profile을 확인합니다.
-3. ONVIF Conformant Products 목록에서 정확한 제품을 확인합니다.
-4. 필요한 기능이 해당 Profile에서 필수인지 조건부인지 확인합니다.
-5. 실제 환경에서는 장치 검색, 인증, Service 조회, stream 연결을 각각 검증합니다.
+1. Device인지 Client인지 먼저 구분한다.
+2. 지원한다고 밝힌 ONVIF Profile을 확인한다.
+3. ONVIF Conformant Products 목록에서 정확한 제품이 맞는지 찾아본다.
+4. 필요한 기능이 해당 Profile에서 필수인지 조건부인지 따져 본다.
+5. 실제 환경에서는 장치 검색, 인증, Service 조회, stream 연결을 각각 따로 검증한다.
 
-“ONVIF compatible”이라는 제조사의 표현과 공식 Profile conformant product는 같은 의미로 단정할 수 없습니다. ONVIF 공식 설명에 따르면 Profile 적합성을 주장하려는 제품은 ONVIF test tool을 통과해야 하며 회원사가 정해진 적합성 절차에 따라 등록합니다.
+제조사가 적어 둔 “ONVIF compatible”이라는 문구만으로 공식 Profile conformant product라고 단정할 수는 없다. ONVIF 공식 설명에 따르면 Profile 적합성을 주장하려는 제품은 ONVIF test tool을 통과해야 하고 회원사가 정해진 적합성 절차에 따라 등록까지 마쳐야 한다.
 
-같은 ONVIF Profile에 적합해도 제품 조합에 따라 제조사 고유 기능의 동작이 달라질 수 있습니다. Profile이 정의한 범위와 실제 필요한 기능의 교집합을 확인해야 합니다.
+같은 ONVIF Profile에 적합하더라도 제품 조합에 따라 제조사 고유 기능의 동작은 달라질 수 있다. Profile이 정한 범위와 실제로 필요한 기능의 교집합을 짚어 봐야 한다.
 
 ## 12. 정리
 
-- ONVIF는 IP 기반 물리 보안 제품이 함께 동작하도록 정한 네트워크 인터페이스 명세 모음입니다.
-- Device는 Service를 제공하고 Client는 정해진 Web Service 연산으로 이를 요청합니다.
-- WS-Discovery는 Device를 찾고 SOAP/WSDL 기반 Service는 장치와 미디어를 설정합니다.
-- RTSP는 streaming session을 제어하고 실제 media는 주로 RTP로 전달됩니다.
-- ONVIF Profile은 제품의 기능 호환 범위를 나타내며 Media Profile은 Device 내부의 stream configuration 묶음입니다.
-- ONVIF 적합성은 제품 품질이나 시스템 전체의 보안을 보장하지 않습니다.
+- ONVIF는 IP 기반 물리 보안 제품이 서로 연동하도록 정한 네트워크 인터페이스 명세 모음이다.
+- Device는 Service를 내주고 Client는 정해진 Web Service 연산으로 이를 호출한다.
+- WS-Discovery로 Device를 찾고 SOAP/WSDL Service로 장치와 미디어를 설정한다.
+- RTSP는 streaming session을 제어하고 실제 media는 주로 RTP로 전달된다.
+- ONVIF Profile은 제품의 기능 호환 범위를 뜻하고 Media Profile은 Device 내부의 stream configuration 묶음이다.
+- ONVIF 적합성만으로는 제품 품질이나 시스템 전체의 보안을 보장하지 않는다.
 
-다음 글에서는 WS-Discovery Probe를 보내고 `ProbeMatch` 응답에서 Device Service 주소를 찾습니다.
+다음 글에서는 WS-Discovery Probe를 보내고 `ProbeMatch` 응답에서 Device Service 주소를 찾는 과정을 다룬다.
 
 ## 참고 자료
 
