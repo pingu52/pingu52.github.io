@@ -1,6 +1,6 @@
 ---
 title: "[Palworld] WSL2에서 데디케이트 서버 구축하기"
-description: "Windows 11의 WSL2 Ubuntu에 SteamCMD로 Palworld Dedicated Server를 설치하고 UDP 8211 네트워크를 설정하는 과정을 정리합니다."
+description: "Windows 11의 WSL2 Ubuntu에 SteamCMD로 Palworld Dedicated Server를 올리고 UDP 8211 네트워크를 여는 과정을 정리했다."
 published: 2026-07-23
 updated: 2026-07-23
 draft: false
@@ -15,15 +15,15 @@ tags:
 category: "게임"
 ---
 
-팰월드 일반 멀티플레이는 방장이 게임을 실행하고 있어야 친구들이 같은 월드에 들어올 수 있다.
+팰월드 일반 멀티플레이는 방장이 게임을 켜 두고 있어야 친구들이 같은 월드에 들어올 수 있다.
 
-이번에는 기존 Windows 11 PC를 그대로 사용하면서 WSL2 Ubuntu에서 Linux용 Palworld Dedicated Server를 실행하는 방식으로 바꿨다. 게임 클라이언트와 서버 프로세스를 분리할 수 있고 서버 관리는 Linux 명령으로 처리할 수 있다는 점이 마음에 들었다.
+그래서 기존 Windows 11 PC는 그대로 쓰되 WSL2 Ubuntu 안에서 Linux용 Palworld Dedicated Server를 돌리는 방식으로 바꿨다. 게임 클라이언트와 서버 프로세스를 떼어 놓을 수 있고 서버 관리를 Linux 명령으로 처리할 수 있다는 점이 마음에 들었다.
 
-Palworld 1.0 공식 가이드는 Linux 64비트와 SteamCMD 구성을 지원한다. 공식 가이드에서 지원 대상으로 명시한 환경은 Linux이고, 이 글에서는 **Windows 위의 WSL2에서 공식 Linux 서버를 실행한다**.
+Palworld 1.0 공식 가이드는 Linux 64비트와 SteamCMD 구성을 지원한다. 공식 가이드가 명시한 지원 환경은 Linux인데 여기서는 Windows 위의 WSL2에서 그 공식 Linux 서버를 그대로 띄운다.
 
 ## 구성
 
-최종 구성은 다음과 같다.
+전체 배치는 이렇게 잡았다.
 
 ```text
 Windows 11
@@ -34,7 +34,7 @@ Windows 11
       └─ Pal/Saved
 ```
 
-외부에서 들어오는 네트워크 경로는 아래와 같다.
+외부 플레이어 트래픽이 WSL2 안의 서버까지 닿는 경로도 미리 그려 뒀다.
 
 ```text
 외부 플레이어
@@ -48,15 +48,15 @@ Hyper-V 방화벽
 WSL2 PalServer:8211/UDP
 ```
 
-네트워크는 다음 세 가지를 기준으로 구성했다.
+네트워크 쪽은 딱 세 가지 원칙으로 잡았다.
 
-- WSL2는 `mirrored` 네트워크 모드로 사용한다.
-- 공유기의 포트포워딩 대상에는 Windows PC의 내부 IP를 입력한다.
+- WSL2는 `mirrored` 네트워크 모드로 쓴다.
+- 공유기 포트포워딩 대상에는 Windows PC의 내부 IP를 넣는다.
 - 게임 접속에 필요한 `UDP 8211`만 연다.
 
 ## 준비 사항
 
-Palworld 1.0 공식 요구사항은 다음과 같다.
+Palworld 1.0 공식 요구사항은 이 정도다.
 
 - CPU: 4코어 이상 권장
 - 메모리: 16GB, 대규모 서버는 32GB 이상 권장
@@ -64,19 +64,19 @@ Palworld 1.0 공식 요구사항은 다음과 같다.
 - 네트워크: 기본 `UDP 8211` 포트포워딩
 - 운영체제: Windows 64비트 또는 Linux 64비트
 
-WSL2가 아직 없다면 기존 글을 먼저 참고하면 된다.
+아직 WSL2를 안 깔았다면 지난 글부터 보고 오는 편이 낫다.
 
 [지난 글: WSL2 세팅](/posts/system-engineering/virtualization/wsl2-install)
 
-이번 글에서는 Windows 11과 WSL2 Ubuntu가 이미 설치되어 있다고 가정한다.
+여기부터는 Windows 11에 WSL2 Ubuntu가 이미 깔려 있다는 전제로 진행한다.
 
 :::note
-Palworld 공식 문서는 Docker Desktop 배포를 저장장치 I/O 관점에서 권장하지 않는다. 이 구성에서는 Docker Desktop을 거치지 않고 WSL2 안에 SteamCMD와 서버를 직접 설치한다.
+Palworld 공식 문서는 저장장치 I/O 문제로 Docker Desktop 배포를 권장하지 않는다. 그래서 Docker Desktop을 거치지 않고 WSL2 안에 SteamCMD와 서버를 바로 깔았다.
 :::
 
 ## 1. WSL2 상태 확인
 
-관리자 PowerShell에서 WSL을 업데이트하고 배포판 상태를 확인한다.
+우선 관리자 PowerShell을 열어 WSL을 최신으로 올리고 배포판 상태부터 확인한다.
 
 ```powershell
 wsl --update
@@ -84,14 +84,14 @@ wsl --version
 wsl -l -v
 ```
 
-Ubuntu의 `VERSION`이 `2`여야 한다.
+여기서 Ubuntu의 `VERSION`이 `2`로 찍혀 있어야 한다.
 
 ```text
 NAME      STATE    VERSION
 Ubuntu    Running  2
 ```
 
-WSL1이라면 배포판 이름을 확인한 뒤 WSL2로 변경한다.
+혹시 WSL1로 잡혀 있다면 배포판 이름을 확인한 뒤 WSL2로 올려 준다.
 
 ```powershell
 wsl --set-version Ubuntu 2
@@ -99,17 +99,17 @@ wsl --set-version Ubuntu 2
 
 ## 2. mirrored networking 설정
 
-Palworld는 기본적으로 `UDP 8211`을 사용한다. WSL2 기본 NAT 모드에서도 서버를 실행할 수는 있지만 외부 UDP 트래픽을 WSL까지 전달하는 구성이 복잡해진다.
+Palworld는 기본 포트로 `UDP 8211`을 쓴다. WSL2 기본 NAT 모드에서도 서버를 못 띄우는 건 아니지만 외부 UDP 트래픽을 WSL 안쪽까지 끌어다 붙이려면 구성이 꽤 번거로워진다.
 
-Windows 11 22H2 이상에서는 `mirrored` 네트워크 모드를 사용할 수 있다. 이 모드에서는 Windows의 네트워크 인터페이스가 WSL에 미러링되고 Windows와 WSL 사이에서 `localhost`를 사용할 수 있으며 LAN에서도 WSL 서비스에 직접 접근할 수 있다.
+Windows 11 22H2 이상이라면 `mirrored` 네트워크 모드를 쓸 수 있다. 이걸 켜면 Windows 네트워크 인터페이스가 WSL에 그대로 미러링된다. Windows와 WSL 사이에서 `localhost`가 바로 통하고 LAN에서도 WSL 서비스로 직접 붙을 수 있다.
 
-PowerShell에서 다음 파일을 연다.
+PowerShell에서 WSL 설정 파일부터 연다.
 
 ```powershell
 notepad $env:USERPROFILE\.wslconfig
 ```
 
-아래 내용을 추가한다.
+여기에 네트워크 모드와 방화벽 옵션을 추가한다.
 
 ```ini
 [wsl2]
@@ -117,7 +117,7 @@ networkingMode=mirrored
 firewall=true
 ```
 
-이미 메모리나 CPU 설정을 사용 중이라면 기존 값은 유지한다.
+이미 메모리나 CPU 제한을 걸어 뒀다면 기존 설정은 그대로 두고 밑에 붙이면 된다.
 
 ```ini
 [wsl2]
@@ -127,23 +127,21 @@ networkingMode=mirrored
 firewall=true
 ```
 
-변경 내용을 적용하려면 WSL을 완전히 종료해야 한다.
+바꾼 설정을 먹이려면 WSL을 한 번 완전히 내려야 한다.
 
 ```powershell
 wsl --shutdown
 ```
 
-그다음 Ubuntu를 다시 실행한다.
+그러고 나서 Ubuntu를 다시 켠다.
 
 :::important
-`wsl --shutdown`은 설치된 파일을 삭제하지 않지만 실행 중인 모든 WSL 배포판과 프로세스를 종료한다. 다른 빌드나 개발 서버가 실행 중이라면 먼저 작업을 저장해야 한다.
+`wsl --shutdown`을 쳐도 설치된 파일이 날아가지는 않는다. 다만 돌아가고 있는 모든 WSL 배포판과 프로세스가 한꺼번에 내려가니 다른 빌드나 개발 서버가 켜져 있다면 작업부터 저장해 둬야 한다.
 :::
 
 ## 3. SteamCMD 설치
 
-이제 WSL Ubuntu에서 작업한다.
-
-먼저 SteamCMD 실행에 필요한 패키지와 운영 도구를 설치한다.
+이제부터는 WSL Ubuntu 터미널에서 작업한다. SteamCMD 실행에 필요한 패키지와 운영 도구부터 깐다.
 
 ```bash
 sudo apt update
@@ -155,14 +153,14 @@ sudo apt install -y \
   tmux
 ```
 
-SteamCMD와 Palworld 서버 디렉터리를 만든다.
+다음으로 SteamCMD와 Palworld 서버를 둘 디렉터리를 만들어 둔다.
 
 ```bash
 mkdir -p ~/steamcmd ~/work/palserver
 cd ~/steamcmd
 ```
 
-SteamCMD를 내려받아 압축을 해제한다.
+SteamCMD 압축 파일을 받아서 바로 푼다.
 
 ```bash
 curl -fsSL \
@@ -170,13 +168,13 @@ curl -fsSL \
   | tar -xz
 ```
 
-설치 결과를 확인한다.
+제대로 풀렸는지 목록을 확인해 본다.
 
 ```bash
 ls -al ~/steamcmd
 ```
 
-다음 파일이 있으면 된다.
+이 두 항목이 보이면 설치는 끝이다.
 
 ```text
 steamcmd.sh
@@ -185,7 +183,7 @@ linux32/
 
 ## 4. Palworld Dedicated Server 설치
 
-SteamCMD에서 Palworld Dedicated Server를 설치한다.
+이제 SteamCMD로 Palworld Dedicated Server를 받는다.
 
 ```bash
 cd ~/steamcmd
@@ -197,15 +195,13 @@ cd ~/steamcmd
   +quit
 ```
 
-Palworld Dedicated Server의 Steam App ID는 `2394010`이다.
-
-설치가 끝나면 서버 디렉터리를 확인한다.
+여기서 `2394010`이 Palworld Dedicated Server의 Steam App ID다. 다운로드가 끝나면 서버 디렉터리 안쪽을 확인해 본다.
 
 ```bash
 ls -al ~/work/palserver
 ```
 
-대략 다음 구조가 만들어진다.
+대충 이런 구조로 파일이 채워진다.
 
 ```text
 palserver
@@ -215,11 +211,11 @@ palserver
 └─ PalServer.sh
 ```
 
-서버 파일은 WSL의 Linux 파일시스템인 `~/work/palserver`에 두었다. Linux 명령으로 작업하는 파일은 WSL 파일시스템에 둘 때 성능이 더 좋고 저장 데이터도 Windows 마운트 경로와 분리할 수 있다.
+서버 파일은 WSL의 Linux 파일시스템인 `~/work/palserver`에 뒀다. Linux 명령으로 다루는 파일은 WSL 파일시스템 안에 두는 편이 성능도 더 낫고 저장 데이터도 Windows 마운트 경로와 따로 떼어 관리할 수 있다.
 
 ## 5. 서버 최초 실행
 
-설정 디렉터리는 서버를 한 번 실행해야 생성된다.
+설정 디렉터리는 서버를 딱 한 번 띄워야 자동으로 만들어진다. 실행 권한을 주고 바로 돌려 본다.
 
 ```bash
 cd ~/work/palserver
@@ -230,20 +226,20 @@ chmod +x PalServer.sh
   -players=8
 ```
 
-로그 마지막 부분에서 다음 메시지를 확인한다.
+로그 끝부분에 이 줄이 뜨는지 본다.
 
 ```text
 Running Palworld dedicated server on :8211
 ```
 
-설정과 저장 디렉터리가 생성될 때까지 잠시 기다린 뒤 `Ctrl+C`로 서버를 종료한다.
+설정과 저장 디렉터리가 생길 때까지 잠깐 기다렸다가 `Ctrl+C`로 서버를 내린다. 디렉터리가 잘 만들어졌는지도 바로 확인한다.
 
 ```bash
 ls -al Pal/Saved/Config/LinuxServer
 ls -al Pal/Saved/SaveGames/0
 ```
 
-Palworld 1.0부터는 아래의 예전 멀티스레드 옵션을 무조건 추가하지 않는 편이 좋다.
+참고로 예전 글들에서 자주 보이던 멀티스레드 옵션들은 Palworld 1.0부터 무조건 붙이지 않는 게 낫다.
 
 ```text
 -useperfthreads
@@ -251,11 +247,11 @@ Palworld 1.0부터는 아래의 예전 멀티스레드 옵션을 무조건 추�
 -UseMultithreadForDS
 ```
 
-공식 문서도 1.0 이상에서는 이 옵션을 설정하지 않는 편이 성능에 유리할 수 있다고 설명한다. 처음에는 `-port`와 `-players`만 지정하고 시작하는 것이 깔끔하다.
+공식 문서에서도 1.0 이상에서는 이 옵션을 빼 두는 편이 성능에 유리할 수 있다고 안내한다. 처음에는 `-port`와 `-players`만 깔끔하게 넘기고 시작하는 쪽이 좋다.
 
 ## 6. 서버 설정 파일 만들기
 
-기본 설정 파일을 Linux 서버 설정 디렉터리로 복사한다.
+우선 기본 설정 파일을 Linux 서버 설정 디렉터리로 복사해 온다.
 
 ```bash
 cd ~/work/palserver
@@ -265,15 +261,15 @@ cp \
   Pal/Saved/Config/LinuxServer/PalWorldSettings.ini
 ```
 
-실제로 수정할 파일은 다음 파일이다.
+실제로 고쳐야 하는 건 방금 복사한 파일이다.
 
 ```bash
 nano Pal/Saved/Config/LinuxServer/PalWorldSettings.ini
 ```
 
-`DefaultPalWorldSettings.ini`는 새 설정을 만들 때 사용하는 원본이다. 이 파일만 수정하면 서버 설정에 반영되지 않는다.
+`DefaultPalWorldSettings.ini`는 어디까지나 새 설정을 뽑아 쓸 때 참고하는 원본이라 그 파일만 고쳐 봐야 서버에는 전혀 반영되지 않는다.
 
-설정 파일은 아래처럼 헤더와 긴 `OptionSettings` 한 줄로 구성되어 있다.
+열어 보면 헤더 밑에 `OptionSettings`가 한 줄로 길게 붙어 있다.
 
 ```ini
 [/Script/Pal.PalGameWorldSettings]
@@ -281,7 +277,7 @@ OptionSettings=(...)
 ```
 
 :::warning
-`OptionSettings=(...)` 안의 쉼표, 따옴표, 마지막 괄호를 지우면 전체 설정이 적용되지 않을 수 있다. 아래 항목은 파일 안에서 검색해 값만 바꾸는 편이 안전하다.
+`OptionSettings=(...)` 안의 쉼표·따옴표·마지막 괄호를 하나라도 날리면 전체 설정이 통째로 안 먹을 수 있다. 항목 이름으로 검색해서 값만 조심스럽게 바꾸는 편이 안전하다.
 :::
 
 ### 개인 서버에서 먼저 바꿀 값
@@ -298,11 +294,11 @@ OptionSettings=(...)
 | `RCONEnabled` | RCON 활성화 | `False` |
 | `RESTAPIEnabled` | REST API 활성화 | `False` |
 
-소수의 친구만 접속하는 개인 서버라면 RCON과 REST API는 열 필요가 없다. 접속 비밀번호와 관리자 비밀번호도 서로 다르게 설정한다.
+친구 몇 명만 들어오는 개인 서버라면 RCON이나 REST API는 굳이 켤 필요 없다. 접속 비밀번호와 관리자 비밀번호도 서로 다르게 잡는 게 맞다.
 
 ### 게임 배율 설정
 
-내 서버에서는 편의성을 위해 아래 항목을 조정했다.
+내 서버는 좀 쾌적하게 돌리려고 배율 몇 가지를 손봤다.
 
 | 설정 | 값 | 체감 |
 |---|---:|---|
@@ -315,26 +311,24 @@ OptionSettings=(...)
 | `PalStaminaDecreaceRate` | `0.7` | 팰 스태미나 소모 감소 |
 | `PalEggDefaultHatchingTime` | `1.0` | 거대 알 기준 부화 시간 1시간 |
 
-`Rate` 값을 올렸을 때 무엇이 얼마나 달라지는지는 설정 항목마다 다르다.
+근데 `Rate` 숫자를 키웠을 때 어느 방향으로 작용하는지는 항목마다 다르다.
 
-- 획득량과 공격력 계열은 값이 높을수록 증가한다.
-- `DecreaceRate`는 값이 낮을수록 허기나 스태미나가 천천히 줄어든다.
-- `PalSpawnNumRate`를 올리면 팰 수와 함께 서버 부하도 증가할 수 있다.
-- 공식 문서에서 동작이 불분명한 값은 기본값을 유지하는 편이 안전하다.
+- 획득량이나 공격력 계열은 값이 클수록 올라간다.
+- `DecreaceRate`는 반대로 값이 작을수록 허기나 스태미나가 천천히 닳는다.
+- `PalSpawnNumRate`를 키우면 팰이 많아지는 만큼 서버 부하도 같이 올라갈 수 있다.
+- 공식 문서만 봐서는 동작이 애매한 값은 그냥 기본값으로 두는 편이 안전하다.
 
-전체 설정 목록은 글 마지막의 Palworld 공식 Configuration 문서에서 확인할 수 있다.
+나머지 전체 설정 항목은 글 끝에 걸어 둔 Palworld 공식 Configuration 문서를 보면 된다.
 
 ## 7. Windows 방화벽 설정
 
-이제 외부에서 들어오는 `UDP 8211`을 Windows 방화벽에서 허용한다.
-
-먼저 집 네트워크가 `Private` 프로필인지 확인한다.
+이제 외부에서 들어오는 `UDP 8211` 트래픽을 Windows 방화벽에서 열어 줄 차례다. 먼저 집 네트워크 프로필이 `Private`인지 확인한다.
 
 ```powershell
 Get-NetConnectionProfile
 ```
 
-관리자 PowerShell에서 규칙을 만든다.
+확인됐으면 관리자 PowerShell에서 인바운드 규칙을 추가한다.
 
 ```powershell
 New-NetFirewallRule `
@@ -346,7 +340,7 @@ New-NetFirewallRule `
   -Profile Private
 ```
 
-규칙을 확인한다.
+규칙이 제대로 들어갔는지 바로 뽑아 본다.
 
 ```powershell
 Get-NetFirewallRule `
@@ -356,9 +350,9 @@ Format-Table DisplayName, Enabled, Direction, Action, Profile
 
 ## 8. Hyper-V 방화벽 설정
 
-Windows 11의 WSL2 트래픽에는 Hyper-V 방화벽도 적용된다.
+Windows 방화벽만 열었다고 끝이 아니다. Windows 11의 WSL2 트래픽에는 Hyper-V 방화벽도 같이 걸린다.
 
-먼저 WSL의 `VMCreatorId`를 직접 조회한다.
+먼저 WSL의 `VMCreatorId`부터 조회한다.
 
 ```powershell
 $wslId = (
@@ -369,7 +363,7 @@ $wslId = (
 $wslId
 ```
 
-조회한 ID로 `UDP 8211` 인바운드 규칙을 만든다.
+받아 온 ID를 넘겨서 `UDP 8211` 인바운드 규칙을 만든다.
 
 ```powershell
 New-NetFirewallHyperVRule `
@@ -382,7 +376,7 @@ New-NetFirewallHyperVRule `
   -Action Allow
 ```
 
-규칙을 확인한다.
+잘 등록됐는지 확인한다.
 
 ```powershell
 Get-NetFirewallHyperVRule `
@@ -390,17 +384,17 @@ Get-NetFirewallHyperVRule `
 Format-List Name, Enabled, Direction, Protocol, LocalPorts, Action, VMCreatorId
 ```
 
-전체 WSL 인바운드를 허용할 필요는 없다. Palworld에 필요한 `UDP 8211`만 개별 규칙으로 연다.
+WSL 인바운드를 통째로 열어 둘 필요는 없다. Palworld에 필요한 `UDP 8211`만 딱 개별 규칙으로 풀어 주면 충분하다.
 
 ## 9. 공유기 포트포워딩
 
-Windows PC의 내부 IPv4 주소를 확인한다.
+마지막 네트워크 단계는 공유기다. 일단 Windows PC의 내부 IPv4 주소부터 확인한다.
 
 ```powershell
 ipconfig
 ```
 
-예를 들어 내부 IP가 `192.168.0.50`이라면 공유기에 다음 규칙을 추가한다.
+가령 내부 IP가 `192.168.0.50`이라면 공유기 설정에 이 규칙을 넣으면 된다.
 
 ```text
 이름:      Palworld
@@ -410,12 +404,12 @@ ipconfig
 내부 포트: 8211
 ```
 
-포워딩 대상은 **Windows PC의 LAN 주소**다. WSL의 `172.x.x.x` 주소는 가상 네트워크 안에서 쓰인다.
+여기서 포워딩 대상은 **Windows PC의 LAN 주소**로 잡아야 한다. WSL의 `172.x.x.x` 주소는 가상 네트워크 안쪽에서만 쓰인다.
 
-mirrored networking에서는 Windows에서 WSL IP로 다시 포트포워딩하는 규칙을 만들지 않는다. 공유기, Windows 방화벽, Hyper-V 방화벽만 같은 `UDP 8211`을 통과시키면 된다.
+mirrored networking을 켜 뒀으니 Windows에서 WSL IP로 다시 포트포워딩을 걸어 줄 필요는 없다. 공유기·Windows 방화벽·Hyper-V 방화벽 세 군데만 똑같이 `UDP 8211`을 통과시키면 끝이다.
 
 :::caution
-개인용 데디케이트 서버에서 IP 직접 접속만 사용할 때는 아래 포트를 추가로 열지 않았다.
+개인 서버에서 IP 직접 접속만 쓸 생각이라 이 포트들은 추가로 열지 않았다.
 
 ```text
 TCP 8211
@@ -424,12 +418,12 @@ TCP 25575
 UDP 27016
 ```
 
-REST API, RCON, 커뮤니티 서버 공개 등 별도 기능을 활성화할 때만 해당 기능의 공식 문서를 확인해 필요한 포트를 추가한다. DMZ나 전체 포트 개방은 사용하지 않는다.
+REST API나 RCON, 커뮤니티 서버 공개 같은 부가 기능을 켤 때만 공식 문서를 보고 필요한 포트를 따로 여는 편이 낫다. DMZ나 전체 포트 개방은 쓰지 않는다.
 :::
 
 ## 10. 서버 실행
 
-WSL에서 서버를 실행한다.
+이제 WSL에서 서버를 띄워 본다.
 
 ```bash
 cd ~/work/palserver
@@ -439,13 +433,13 @@ cd ~/work/palserver
   -players=8
 ```
 
-다른 WSL 터미널에서 리슨 상태를 확인한다.
+다른 WSL 터미널을 하나 더 열어서 포트가 제대로 열렸는지 확인한다.
 
 ```bash
 sudo ss -lunp | grep ':8211'
 ```
 
-정상이라면 다음과 비슷하게 표시된다.
+정상적으로 떴다면 대략 이런 식으로 찍힌다.
 
 ```text
 UNCONN 0 0 0.0.0.0:8211 0.0.0.0:* users:(("PalServer-Linux",...))
@@ -453,7 +447,7 @@ UNCONN 0 0 0.0.0.0:8211 0.0.0.0:* users:(("PalServer-Linux",...))
 
 ## 11. 서버 접속
 
-데디케이트 서버에는 일반 멀티플레이처럼 초대 코드가 생성되지 않는다. Palworld 서버 목록 아래의 직접 접속 입력란에 `IP:포트`를 입력한다.
+데디케이트 서버는 일반 멀티플레이처럼 초대 코드가 안 나온다. Palworld 서버 목록 아래에 있는 직접 접속 입력란에 `IP:포트`를 바로 치고 들어가야 한다.
 
 ```text
 같은 Windows PC: 127.0.0.1:8211
@@ -461,13 +455,13 @@ UNCONN 0 0 0.0.0.0:8211 0.0.0.0:* users:(("PalServer-Linux",...))
 외부 친구: 집의 공인IPv4:8211
 ```
 
-예를 들어 같은 공유기 안에서 Windows PC의 IP가 `192.168.0.50`이라면 다음 주소로 접속한다.
+같은 공유기에 물려 있고 Windows PC IP가 `192.168.0.50`이라면 이렇게 치면 된다.
 
 ```text
 192.168.0.50:8211
 ```
 
-외부 친구에게는 공유기의 공인 IPv4와 포트를 알려준다.
+바깥에서 들어오는 친구한테는 집 공인 IPv4와 포트를 넘겨주면 된다.
 
 ```text
 <공인IPv4>:8211
@@ -475,14 +469,14 @@ UNCONN 0 0 0.0.0.0:8211 0.0.0.0:* users:(("PalServer-Linux",...))
 
 ## 12. tmux로 서버 유지
 
-일반 터미널에서 실행하면 터미널을 닫을 때 서버도 같이 종료될 수 있다. 간단한 개인 서버라면 `tmux`로 분리해둘 수 있다.
+일반 터미널에 그냥 띄워 두면 창을 닫는 순간 서버도 같이 내려갈 수 있다. 가볍게 굴리는 개인 서버라면 `tmux` 세션으로 떼어 두는 게 편하다.
 
 ```bash
 cd ~/work/palserver
 tmux new -s palworld
 ```
 
-tmux 안에서 서버를 실행한다.
+세션 안으로 들어왔으면 평소처럼 서버를 올린다.
 
 ```bash
 ./PalServer.sh \
@@ -490,41 +484,41 @@ tmux 안에서 서버를 실행한다.
   -players=8
 ```
 
-서버를 실행한 채 tmux에서 빠져나온다.
+서버는 켜 둔 채로 세션에서만 빠져나온다.
 
 ```text
 Ctrl+B
 D
 ```
 
-다시 서버 콘솔로 돌아간다.
+나중에 서버 콘솔을 다시 보고 싶으면 이렇게 붙으면 된다.
 
 ```bash
 tmux attach -t palworld
 ```
 
 :::note
-tmux는 터미널 세션만 분리한다. Windows를 종료하거나 절전 상태로 만들거나 `wsl --shutdown`을 실행하면 서버도 중단된다. 완전한 24시간 운영이 필요하다면 별도의 Linux 서버나 VPS가 더 적합하다.
+tmux는 어디까지나 터미널 세션만 떼어 놓는 도구다. Windows를 끄거나 절전 모드로 들어가거나 `wsl --shutdown`을 치면 서버도 같이 멈춘다. 진짜 24시간 상시 운영이 필요하다면 별도 Linux 서버나 VPS를 쓰는 편이 맞다.
 :::
 
 ## 13. 설정 변경과 안전한 종료
 
-`PalWorldSettings.ini`는 실행 중에 수정해도 현재 서버에 실시간 적용되지 않는다. 설정을 바꿀 때는 월드를 저장하고 서버를 정상 종료한 다음 파일을 수정한다.
+`PalWorldSettings.ini`는 서버가 돌아가는 도중에 고쳐 봐야 바로 먹히지 않는다. 설정을 바꾸려면 월드부터 저장하고 서버를 정상 종료한 뒤에 파일을 만져야 한다.
 
-게임 채팅에서 관리자 권한을 얻는다.
+우선 게임 채팅창에서 관리자 권한부터 얻는다.
 
 ```text
 /AdminPassword <관리자비밀번호>
 ```
 
-월드를 저장하고 30초 뒤 서버를 종료한다.
+월드를 저장하고 30초 뒤에 서버가 내려가도록 명령을 친다.
 
 ```text
 /Save
 /Shutdown 30 서버 설정을 변경합니다.
 ```
 
-서버가 종료된 뒤 설정 파일을 백업한다.
+서버가 완전히 내려간 걸 보고 설정 파일 백업부터 떠 둔다.
 
 ```bash
 cd ~/work/palserver
@@ -534,7 +528,7 @@ cp \
   "Pal/Saved/Config/LinuxServer/PalWorldSettings.ini.$(date +%Y%m%d-%H%M%S).bak"
 ```
 
-설정을 수정하고 서버를 다시 실행한다.
+이제 원하는 값을 고치고 서버를 다시 띄우면 된다.
 
 ```bash
 nano Pal/Saved/Config/LinuxServer/PalWorldSettings.ini
@@ -546,7 +540,7 @@ nano Pal/Saved/Config/LinuxServer/PalWorldSettings.ini
 
 ## 14. 서버 업데이트와 백업
 
-Palworld 서버를 업데이트하기 전에는 먼저 서버를 정상 종료하고 `Saved` 디렉터리를 백업한다.
+서버를 업데이트할 때도 순서는 똑같다. 먼저 서버를 정상 종료하고 `Saved` 디렉터리부터 통째로 백업해 둔다.
 
 ```bash
 cp -a \
@@ -554,7 +548,7 @@ cp -a \
   "$HOME/palworld-saved-backup-$(date +%Y%m%d-%H%M%S)"
 ```
 
-SteamCMD로 서버 파일을 업데이트한다.
+그다음 SteamCMD로 서버 파일을 최신 버전으로 당겨 온다.
 
 ```bash
 cd ~/steamcmd
@@ -566,7 +560,7 @@ cd ~/steamcmd
   +quit
 ```
 
-업데이트가 끝나면 평소와 같이 서버를 다시 실행한다.
+업데이트가 끝나면 평소처럼 다시 띄우면 된다.
 
 ```bash
 cd ~/work/palserver
@@ -578,7 +572,7 @@ cd ~/work/palserver
 
 ## 정리
 
-WSL2에서 Palworld Dedicated Server를 운영할 때 최종적으로 필요한 구성은 아래와 같다.
+WSL2에서 Palworld Dedicated Server를 굴릴 때 챙겨야 할 구성을 한데 모아 뒀다.
 
 ```text
 서버:
@@ -601,7 +595,7 @@ WSL VMCreatorId에 UDP 8211 인바운드 허용
 ./PalServer.sh -port=8211 -players=8
 ```
 
-Windows에서 WSL IP로 별도의 포트 프록시를 만들 필요는 없다. 필요한 포트만 최소한으로 열고 RCON과 REST API는 사용하지 않는다면 비활성화한 상태로 두는 편이 안전하다.
+Windows에서 WSL IP로 따로 포트 프록시를 뚫을 필요는 없다. 꼭 필요한 포트만 최소한으로 열고 RCON이나 REST API는 안 쓸 거면 꺼 두는 편이 안전하다.
 
 ## 참고 자료
 

@@ -2,27 +2,25 @@
 title: "[Yocto] STM32MP2 OpenSTLinux 빌드 가이드"
 published: 2026-01-03
 image: "./images/openst.png"
-description: "ST OpenSTLinux Distribution Package를 repo sync 단계부터 시작해, WSL2에서 stm32mp25-disco 타깃의 이미지(st-image-weston)를 빌드합니다."
+description: "WSL2 환경에서 ST OpenSTLinux Distribution Package를 repo sync로 내려받아 stm32mp25-disco 타깃 이미지(st-image-weston)를 빌드한다."
 tags: [Yocto, BitBake, OpenSTLinux, STM32MP25]
 category: "BSP & Build"
 draft: false
 ---
 
-안녕하세요, pingu52입니다.
+STM32MP25(STM32MP2 시리즈) OpenSTLinux 이미지를 직접 빌드할 때 밟는 전체 흐름을 적어 둔다. DP(Distribution Package)를 내려받는 단계부터 환경 초기화, `st-image-weston` 이미지 빌드, 산출물 위치 확인까지 순서대로 따라가면 된다.
 
-이 글은 **STM32MP25(= STM32MP2 시리즈) + OpenSTLinux** 기준으로, **DP(Distribution Package) 확보 → 환경 초기화 → 이미지(`st-image-weston`) 빌드 → 산출물 확인** 순서로 정리합니다.
-
-> 전제: 보드는 `stm32mp25-disco(stm32mp257f-dk)`, DISTRO는 `openstlinux-weston`을 기준으로 설명합니다.  
-> (다른 보드도 흐름은 같고, `MACHINE/DISTRO` 값만 바뀝니다.)
+> 전제: 보드는 `stm32mp25-disco(stm32mp257f-dk)`, DISTRO는 `openstlinux-weston` 기준이다.  
+> 다른 보드여도 전체 흐름은 같고 `MACHINE/DISTRO` 값만 바꿔 주면 된다.
 
 ---
 
 ## 0. 먼저 짚고 가기: DP vs Starter Package
 
-- **Starter Package**: “보드가 부팅되는 기준 이미지”를 제공(초기 보드 점검/플래시 파티션 구성 확인에 중요)
-- **Distribution Package(DP)**: Yocto/OpenEmbedded 기반 **소스 트리**(레이어/레시피/빌드 스크립트 포함). 여기서 직접 빌드해서 이미지를 만듭니다.
+- **Starter Package**: 보드가 바로 부팅되는 기준 이미지가 들어 있는 패키지다. 처음 보드를 점검하거나 플래시 파티션 구성을 확인할 때 요긴하다.
+- **Distribution Package(DP)**: 레이어·레시피·빌드 스크립트가 담긴 Yocto/OpenEmbedded 소스 트리다. 여기서 직접 빌드해서 이미지를 뽑는다.
 
-ST도 “Starter Package로 보드가 정상 부팅되는 것”을 먼저 확인한 뒤 DP로 넘어가길 권장합니다.
+ST 문서에서도 일단 Starter Package로 보드가 정상 부팅되는지부터 확인한 뒤 DP로 넘어가길 권한다.
 
 ---
 
@@ -30,24 +28,23 @@ ST도 “Starter Package로 보드가 정상 부팅되는 것”을 먼저 확�
 
 ### 1.1 경로 길이
 
-Yocto는 **절대 경로 길이** 때문에 파일명이 길어지면 빌드가 실패할 수 있습니다.  
-따라서 DP는 너무 깊은 경로(예: `/home/<user>/very/long/...`)에 두지 말고 가능하면 짧게 잡으세요.
+Yocto는 절대 경로가 길어지면 파일명 한계에 걸려 빌드가 깨질 수 있다. DP는 `/home/<user>/very/long/...`처럼 깊은 곳에 두지 말고 처음부터 짧게 잡는 편이 낫다.
 
-예) `~/work/stm32mp25/Distribution-Package` 처럼
+예: `~/work/stm32mp25/Distribution-Package`
 
 ### 1.2 디스크 여유
 
-DP 자체는 크지 않지만 **빌드 산출물 포함하면 수십 GB**가 필요합니다(최소 30GB 이상을 잡는 것이 안전).
+DP 소스 자체는 크지 않은데 빌드 산출물까지 쌓이면 수십 GB가 금방 찬다. 여유 공간을 최소 30GB 이상 잡아 두는 게 안전하다.
 
 ### 1.3 WSL2 사용 시
 
-- 가능하면 DP/빌드 디렉토리는 **WSL 리눅스 파일시스템(/home)** 쪽에 두세요. (`/mnt/c` 등 Windows 파일시스템은 체감 성능이 크게 떨어질 수 있음)
+- DP와 빌드 디렉토리는 웬만하면 WSL 리눅스 파일시스템(/home) 쪽에 두는 게 좋다. `/mnt/c` 같은 Windows 파일시스템에서 돌리면 체감 성능이 크게 떨어질 수 있다.
 
 ---
 
 ## 2. 호스트(WSL2/Ubuntu) 패키지 설치
 
-아래는 ST가 OpenEmbedded/Yocto 빌드를 위해 예시로 제시하는 Ubuntu 패키지 목록(필수/권장 포함)입니다.
+OpenEmbedded/Yocto 빌드에 필요한 호스트 패키지부터 깔아 둔다. ST가 필수·권장 패키지로 제시하는 Ubuntu 목록이다.
 
 > Ubuntu 24.04 기준
 
@@ -64,21 +61,20 @@ sudo apt-get install libssl-dev libgmp-dev libmpc-dev lz4 zstd
 sudo apt-get install libegl1-mesa
 ```
 
-`repo`를 설치하려면 Python 기본을 `python3`로 맞추는 과정이 필요할 수 있어, ST 문서에서는 다음도 안내합니다.
+`repo`를 쓰려면 기본 Python을 `python3`로 연결해 둬야 하는 경우가 있다. ST 문서에서도 이 패키지를 같이 깔아 두라고 안내한다.
 
 ```bash
 sudo apt-get install python-is-python3
 ```
 
 ![호스트 패키지 누락 경고 예시](./images/host-deps-warning.png)
-*ST 스크립트가 “필수/권장 패키지 누락”을 감지하면 이런 안내가 뜹니다.*
+*필수나 권장 패키지가 빠진 상태면 ST 스크립트가 이런 경고를 띄운다.*
 
 ---
 
 ## 3. repo(Repo tool) 설치/검증
 
-ST의 DP는 “manifest + repo” 방식으로 내려받는 것이 기본 흐름입니다.  
-Ubuntu에서는 우선 apt로 설치를 시도하고 안 되면 수동 설치(검증 포함)로 진행하면 됩니다.
+ST의 DP는 manifest와 repo 도구를 써서 내려받는 게 기본이다. Ubuntu라면 우선 apt로 깔아 보고 안 될 때만 GPG 검증을 거쳐 수동으로 설치하면 된다.
 
 ### 3.1 apt로 설치
 ```bash
@@ -105,7 +101,7 @@ repo version
 
 ## 4. DP(Distribution Package) 받기: repo init + repo sync
 
-이제 실제로 “Distribution-Package” 소스 트리를 받습니다.
+이제 실제로 Distribution-Package 소스 트리를 내려받을 차례다.
 
 ### 4.1 작업 디렉토리 만들기
 ```bash
@@ -114,8 +110,7 @@ cd ~/work/stm32mp25/Distribution-Package
 ```
 
 ### 4.2 repo init (ST manifest / tag)
-ST 문서 기준으로 OpenSTLinux 배포는 **manifest repo + tag(revision)**로 제공됩니다.  
-아래에서는 ST 위키/문서에 안내된 **release revision(tag)** 를 그대로 사용합니다.
+ST 문서 기준으로 OpenSTLinux는 manifest 저장소와 릴리스 태그(revision) 조합으로 배포된다. 여기서는 ST 위키에 안내된 release revision(tag)을 그대로 쓴다.
 
 ```bash
 repo init -u https://github.com/STMicroelectronics/oe-manifest.git \
@@ -123,16 +118,15 @@ repo init -u https://github.com/STMicroelectronics/oe-manifest.git \
 ```
 
 > 참고
-> - `repo init` 중간에 “ERROR 404”가 보일 수 있으나, ST 문서에서는 프로세스에 영향이 없을 수 있다고 언급합니다.
-> 위 tag가 “항상 최신”은 아닐 수 있습니다. (ST 위키의 minor release 안내를 우선으로 따라가세요.)
+> - `repo init` 중간에 “ERROR 404”가 뜰 수 있는데 ST 문서에서는 프로세스에 영향이 없을 수 있다고 적혀 있다.
+> - 이 태그가 항상 최신 버전은 아닐 수 있으니 ST 위키의 minor release 안내를 우선 확인하는 편이 좋다.
 
 ### 4.3 repo sync
 ```bash
 repo sync
 ```
 
-네트워크/디스크/CPU에 따라 시간이 꽤 걸립니다.  
-완료되면 대략 아래와 같은 트리(`layers/meta-st/scripts/envsetup.sh` 포함)가 구성됩니다.
+네트워크나 디스크, CPU 사양에 따라 시간이 꽤 걸린다. 동기화가 끝나면 `layers/meta-st/scripts/envsetup.sh`를 포함해 이런 구조로 트리가 잡힌다.
 
 ```
 Distribution-Package/
@@ -150,29 +144,29 @@ Distribution-Package/
 
 ## 5. 빌드 환경 초기화: envsetup
 
-DP 루트에서 아래 명령을 실행합니다.
+DP 루트 디렉토리에서 envsetup 스크립트를 불러와 빌드 환경을 잡는다.
 
 ```bash
 DISTRO=openstlinux-weston MACHINE=stm32mp25-disco source layers/meta-st/scripts/envsetup.sh
 ```
 
 ![envsetup 적용 + 첫 빌드 명령 예시](./images/envsetup-bitbake.png)
-*보통 envsetup 후 같은 셸에서 `bitbake <image>`를 이어서 실행합니다.*
+*보통 envsetup을 돌린 뒤 같은 셸에서 바로 `bitbake <image>`를 이어 실행한다.*
 
-envsetup 스크립트는 보통 다음을 자동으로 합니다.
+envsetup 스크립트가 돌면 보통 두 가지가 자동으로 처리된다.
 
-- `build-<distro>-<machine>` 형식의 빌드 디렉토리를 생성/이동
-- `conf/local.conf`, `conf/bblayers.conf` 기본 구성 생성
+- `build-<distro>-<machine>` 형식의 빌드 디렉토리를 만들고 그쪽으로 이동한다.
+- `conf/local.conf`, `conf/bblayers.conf`의 기본 구성을 만들어 둔다.
 
 예: `build-openstlinux-weston-stm32mp25-disco/`
 
-> - 반드시 **bash**에서 실행하세요.
+> - 반드시 **bash**에서 실행해야 한다.
 
 ---
 
 ## 6. local.conf에서 MACHINE/DISTRO 확인
 
-envsetup 이후 현재 디렉토리는 빌드 디렉토리이며 설정 파일은 `conf/`에 있습니다.
+envsetup이 끝나면 현재 위치가 빌드 디렉토리로 바뀌어 있다. 설정 파일은 `conf/` 아래에 들어 있으니 값이 맞는지 확인해 본다.
 
 ```bash
 pwd
@@ -188,37 +182,36 @@ grep -nE '^(MACHINE|DISTRO)\s*=' conf/local.conf
 
 ## 7. 이미지 빌드: st-image-weston
 
-이제 이미지 빌드를 시작합니다.
+이제 실제 이미지를 빌드한다.
 
 ```bash
 bitbake st-image-weston
 ```
 
-첫 빌드는 툴체인/기본 패키지까지 전부 빌드하므로 시간이 많이 걸립니다.  
-실패하면 “어떤 레시피/태스크에서 실패했는지”부터 잡는 게 정석입니다.
+첫 빌드는 툴체인과 기본 패키지까지 통째로 컴파일해야 해서 시간이 꽤 오래 걸린다. 중간에 터지면 어떤 레시피의 어느 태스크에서 깨졌는지부터 잡는 게 정석이다.
 
 ### 7.1 실패 로그 확인
-에러 메시지에는 보통 이런 형태가 포함됩니다.
+에러 로그를 보면 보통 이런 줄이 찍힌다.
 
 - `ERROR: <recipe> ... do_fetch/do_compile/do_install/do_rootfs ...`
 
-상세 로그는 대개 다음에 있습니다.
+상세 로그는 대개 이 경로에 남는다.
 
 - `tmp-glibc/work/<...>/temp/log.do_<task>.*`
 
 ![bitbake 실패 예시(레시피/태스크/로그 경로)](./images/bitbake-task-failed-example.png)
-*에러 하단에 실패한 레시피/태스크와 `log.do_<task>` 경로가 같이 출력됩니다.*
+*에러 맨 아래쪽에 실패한 레시피·태스크와 `log.do_<task>` 경로가 같이 찍힌다.*
 
 ---
 
 ## 8. 산출물 확인 위치
 
-빌드가 끝나면 산출물은 일반적으로 다음에 모입니다.
+빌드가 끝나면 산출물은 보통 이 디렉토리에 모인다.
 
 - 이미지/커널/DT/부트로더 등:  
   `tmp-glibc/deploy/images/stm32mp25-disco/`
 
-여기서 `.wic`, `.ext4`, `FlashLayout_*.tsv` 등 “보드에 올릴 때 필요한 것”까지 함께 나오는 경우가 많습니다.
+안쪽을 보면 `.wic`, `.ext4`, `FlashLayout_*.tsv`처럼 보드에 올릴 때 필요한 파일도 같이 나와 있는 경우가 많다.
 
 ---
 
